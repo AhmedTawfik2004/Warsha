@@ -41,6 +41,12 @@ export const t = {
 
     // Category/shop pages
     shopsFoundSuffix: "ورشة",
+    shopNotFound:     "الورشة غير موجودة",
+    backToCategory:   "العودة إلى قسم",
+    getDirections:    "الاتجاهات",
+    servicesOffered:  "الخدمات المقدمة",
+    aboutShop:        "عن الورشة",
+    aboutShopBody:    "تعرّف على خدمات الورشة وتواصل معها مباشرة.",
     noShopsYet:      "لا توجد ورش في هذا القسم حالياً",
 
     // About page
@@ -155,6 +161,12 @@ export const t = {
 
     // Category/shop pages
     shopsFoundSuffix: "workshops",
+    shopNotFound:     "Workshop not found",
+    backToCategory:   "Back to category",
+    getDirections:    "Get directions",
+    servicesOffered:  "Services offered",
+    aboutShop:        "About this workshop",
+    aboutShopBody:    "Explore the workshop's services and contact it directly.",
     noShopsYet:      "No workshops in this category yet",
 
     // About page

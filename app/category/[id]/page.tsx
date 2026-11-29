@@ -93,7 +93,7 @@ export default function CategoryPage() {
                 {lang === "ar" ? category.ar : category.en}
               </h1>
               <p style={{ fontSize: 13, color: textSecondary, margin: 0 }}>
-                {filteredShops.length} {tr.shopsFoundSuffix} · {category.description[lang]}
+                {filteredShops.length} {tr.shopsFoundSuffix}
               </p>
             </div>
           </div>

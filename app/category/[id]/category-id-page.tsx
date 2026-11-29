@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { t, CATEGORIES, SHOPS, type Lang } from "../../lib/translations";
+import { WarshaLogo } from "../../components/Navbar";
 
 // ─── Theme & Lang hook (same as homepage) ──────────────────────────────────
 
@@ -133,18 +134,8 @@ export default function CategoryPage() {
         borderBottom: "1px solid var(--border)",
         backdropFilter: "blur(12px)",
       }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
-          <div style={{
-            width: 30, height: 30, borderRadius: 8,
-            background: "var(--accent)", color: "#fff",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontWeight: 900, fontSize: 14,
-          }}>
-            W
-          </div>
-          <span style={{ fontWeight: 700, fontSize: 17, color: "var(--text-primary)" }}>
-            {tr.appName}
-          </span>
+        <Link href="/" aria-label={tr.appName} style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
+          <WarshaLogo size={34} />
         </Link>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -184,7 +175,7 @@ export default function CategoryPage() {
                 {lang === "ar" ? category.ar : category.en}
               </h1>
               <p style={{ fontSize: 13, color: "var(--text-tertiary)", margin: "2px 0 0" }}>
-                {category.count[lang]} {tr.shopsFoundSuffix} · {category.description[lang]}
+                {category.count[lang]} {tr.shopsFoundSuffix}
               </p>
             </div>
           </div>

@@ -85,7 +85,6 @@ export default function ShopPage() {
   }
 
   const category = CATEGORIES.find(c => c.id === shop.category)!;
-  const subcat = category.subcategories.find(s => s.id === shop.subcategory);
   const rgb = hexRgb(category.accent);
   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lng}`;
 
@@ -125,11 +124,6 @@ export default function ShopPage() {
                 <span style={{ color: "var(--accent)" }}>★</span>
                 <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{shop.rating}</span>
                 <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>({shop.reviews} {tr.reviewUnit})</span>
-                {subcat && (
-                  <span style={{ fontSize: 12, fontWeight: 600, padding: "3px 10px", borderRadius: 99, background: `rgba(${rgb},.12)`, color: category.accent, marginInlineStart: 4 }}>
-                    {subcat.icon} {lang === "ar" ? subcat.ar : subcat.en}
-                  </span>
-                )}
               </div>
             </div>
           </div>
