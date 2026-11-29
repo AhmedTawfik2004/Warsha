@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import type { Lang } from "../lib/translations";
@@ -176,8 +177,18 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
       }}>
 
         {/* LOGO — icon only, no text label beside it */}
-        <Link href="/" style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
-          <WarshaLogo size={34} />
+        <Link
+          href="/"
+          aria-label={safeLang === "ar" ? "ورشة" : "Warsha"}
+          style={{ display: "flex", alignItems: "center", flexShrink: 0 }}
+        >
+          <Image
+            src={safeLang === "ar" ? "/warsha-logo-ar.png" : "/warsha-logo-en.png"}
+            alt=""
+            width={safeLang === "ar" ? 914 : 607}
+            height={safeLang === "ar" ? 331 : 175}
+            style={{ width: "auto", height: 34, display: "block", flexShrink: 0 }}
+          />
         </Link>
 
         {/* CENTER NAV — desktop only */}
