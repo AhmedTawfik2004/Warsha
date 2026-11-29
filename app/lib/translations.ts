@@ -51,7 +51,7 @@ export const t = {
     aboutHowTitle:      "إزاي بيشتغل؟",
     aboutTeamTitle:     "الفريق",
     aboutTeamBody:      "بنيناه في القاهرة لخدمة القاهرة.",
-    aboutContactTitle:  "تواصل معنا",
+    aboutContact:  "تواصل معنا",
     aboutContactBody:   "لأي استفسار أو شراكة تواصل معنا على واتساب.",
 
     // Services page
@@ -165,7 +165,7 @@ export const t = {
     aboutHowTitle:      "How it works",
     aboutTeamTitle:     "The team",
     aboutTeamBody:      "Built in Cairo, for Cairo.",
-    aboutContactTitle:  "Contact us",
+    aboutContact:  "Contact us",
     aboutContactBody:   "For enquiries or partnerships reach us on WhatsApp.",
 
     // Services page
