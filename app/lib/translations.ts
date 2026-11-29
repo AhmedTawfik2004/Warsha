@@ -28,6 +28,73 @@ export const t = {
     footerCtaBody:   "سجّل ورشتك على المنصة واوصل لآلاف العملاء في منطقتك — مجاناً خلال فترة البيتا.",
     footerCtaBtn:    "سجّل ورشتك",
     footerCopy:      "© 2026 ورشة. جميع الحقوق محفوظة.",
+
+    // App-wide
+    appName:         "ورشة",
+    reviewUnit:      "تقييم",
+    btnWhatsApp:     "واتساب",
+    lang:            "EN",
+
+    // Map page
+    mapPageTitle:    "خريطة الورش",
+    mapPageSubtitle: "ابحث عن ورشة قريبة منك على الخريطة",
+
+    // Category/shop pages
+    shopsFoundSuffix: "ورشة",
+    noShopsYet:      "لا توجد ورش في هذا القسم حالياً",
+
+    // About page
+    aboutTitle:         "من نحن",
+    aboutMissionBody:   "ورشة هي منصة مصرية بتربط أصحاب السيارات بأفضل الورش المتخصصة في القاهرة — بسهولة وشفافية.",
+    aboutWhyTitle:      "ليه ورشة؟",
+    aboutWhyBody:       "صعب تلاقي ورشة موثوقة؟ إحنا بنحل المشكلة دي — كل الورش معروضة بتقييمات حقيقية وعناوين واضحة.",
+    aboutHowTitle:      "إزاي بيشتغل؟",
+    aboutTeamTitle:     "الفريق",
+    aboutTeamBody:      "بنيناه في القاهرة لخدمة القاهرة.",
+    aboutContactTitle:  "تواصل معنا",
+    aboutContactBody:   "لأي استفسار أو شراكة تواصل معنا على واتساب.",
+
+    // Services page
+    servicesTitle:    "خدماتنا",
+    servicesSubtitle: "تخصصات متعددة في مكان واحد",
+
+    // List-shop / form page
+    formNote:          "مجاناً خلال فترة البيتا",
+    listShopTitle:     "سجّل ورشتك",
+    listShopSubtitle:  "انضم لآلاف العملاء اللي بيدوّروا على ورشة موثوقة كل يوم.",
+    listShopBenefits:  "ليه تنضم؟",
+    listShopFormTitle: "بيانات الورشة",
+    listingsTitle:     "الورش المسجلة",
+    listingsSubtitle:  "الورش اللي سجّلت نفسها على المنصة",
+    formName:          "اسم الورشة",
+    formOwner:         "اسم صاحب الورشة",
+    formPhone:         "رقم الموبايل",
+    formArea:          "المنطقة",
+    formCategory:      "التخصص",
+    formDesc:          "وصف الخدمات (اختياري)",
+    formSubmit:        "سجّل الورشة",
+    formSuccess:       "✅ تم استلام طلبك! هنتواصل معاك قريباً.",
+
+    // Auth page
+    title:    "إنشاء حساب",
+    sub:      "انضم لمنصة ورشة",
+    roleLabel:"نوع الحساب",
+    carTitle: "صاحب سيارة",
+    carDesc:  "بدوّر على ورشة موثوقة",
+    shopTitle:"صاحب ورشة",
+    shopDesc: "سجّل ورشتك واوصل لعملاء جدد",
+    name:     "الاسم",
+    phone:    "رقم الموبايل",
+    email:    "البريد الإلكتروني",
+    pass:     "كلمة المرور",
+    passHint: "(٨ أحرف على الأقل)",
+    loading:  "جاري التسجيل...",
+    btn:      "إنشاء حساب",
+    have:     "عندك حساب؟",
+    login:    "تسجيل الدخول",
+    noAcc:    "مش عندك حساب؟",
+    reg:      "إنشاء حساب",
+
     suggestions: [
       "تغيير زيت",
       "تكييف السيارة",
@@ -75,6 +142,73 @@ export const t = {
     footerCtaBody:   "List your workshop on the platform and reach thousands of customers in your area — free during the beta period.",
     footerCtaBtn:    "List your shop",
     footerCopy:      "© 2026 Warsha. All rights reserved.",
+
+    // App-wide
+    appName:         "Warsha",
+    reviewUnit:      "reviews",
+    btnWhatsApp:     "WhatsApp",
+    lang:            "عربي",
+
+    // Map page
+    mapPageTitle:    "Workshop Map",
+    mapPageSubtitle: "Find a workshop near you on the map",
+
+    // Category/shop pages
+    shopsFoundSuffix: "workshops",
+    noShopsYet:      "No workshops in this category yet",
+
+    // About page
+    aboutTitle:         "About Us",
+    aboutMissionBody:   "Warsha is an Egyptian platform connecting car owners with the best specialist workshops in Cairo — easily and transparently.",
+    aboutWhyTitle:      "Why Warsha?",
+    aboutWhyBody:       "Finding a trusted workshop is hard. We solve that — every workshop listed with real ratings and clear locations.",
+    aboutHowTitle:      "How it works",
+    aboutTeamTitle:     "The team",
+    aboutTeamBody:      "Built in Cairo, for Cairo.",
+    aboutContactTitle:  "Contact us",
+    aboutContactBody:   "For enquiries or partnerships reach us on WhatsApp.",
+
+    // Services page
+    servicesTitle:    "Our Services",
+    servicesSubtitle: "Multiple specialisations in one place",
+
+    // List-shop / form page
+    formNote:          "Free during the beta period",
+    listShopTitle:     "List your shop",
+    listShopSubtitle:  "Join thousands of customers looking for a trusted workshop every day.",
+    listShopBenefits:  "Why join?",
+    listShopFormTitle: "Shop details",
+    listingsTitle:     "Listed workshops",
+    listingsSubtitle:  "Workshops that have registered on the platform",
+    formName:          "Shop name",
+    formOwner:         "Owner name",
+    formPhone:         "Mobile number",
+    formArea:          "Area",
+    formCategory:      "Specialisation",
+    formDesc:          "Service description (optional)",
+    formSubmit:        "List my shop",
+    formSuccess:       "✅ Request received! We'll be in touch soon.",
+
+    // Auth page
+    title:    "Create account",
+    sub:      "Join the Warsha platform",
+    roleLabel:"Account type",
+    carTitle: "Car owner",
+    carDesc:  "Looking for a trusted workshop",
+    shopTitle:"Workshop owner",
+    shopDesc: "List your shop and reach new customers",
+    name:     "Full name",
+    phone:    "Mobile number",
+    email:    "Email address",
+    pass:     "Password",
+    passHint: "(at least 8 characters)",
+    loading:  "Creating account...",
+    btn:      "Create account",
+    have:     "Already have an account?",
+    login:    "Sign in",
+    noAcc:    "Don't have an account?",
+    reg:      "Create account",
+
     suggestions: [
       "Oil change",
       "AC repair",
