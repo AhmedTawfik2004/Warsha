@@ -72,6 +72,13 @@ const SERVICES = [
     ar: { title: "خدمات الموبايل والطلب أون ديماند", body: "مش قادر تجيب عربيتك للورشة؟ بعض الورش بتيجي عندك في البيت أو الشغل — تغيير زيت، فحص، وتغيير إطارات في مكانك.", items: ["تغيير زيت في موقعك", "فحص سريع في مكانك", "تغيير إطارات في مكانك", "مساعدة طوارئ على الطريق", "تشخيص أعطال في موقعك"], categories: ["mechanical", "tires"] },
     en: { title: "Mobile & On-Demand Services", body: "Can't bring your car to the shop? Some workshops come to you — at home or at work — for oil changes, inspections, and tyre changes wherever you are.", items: ["On-site oil change", "Quick inspection at your location", "Tyre change at your location", "Roadside emergency assistance", "On-site fault diagnosis"], categories: ["mechanical", "tires"] },
   },
+  {
+    id: 6,
+    icon: "🏭",
+    accent: "#2563EB",
+    ar: { title: "مراكز صيانة ماركات متخصصة", body: "مراكز صيانة متخصصة للسيارات الألمانية واليابانية في منطقة الرحاب.", items: ["German Service Center (G.S.C) — صيانة Mercedes", "تويوتا الرحاب — صيانة وخدمة Toyota"], categories: ["mechanical"] },
+    en: { title: "Specialist Brand Service Centres", body: "Specialist repair and maintenance centres for German and Japanese vehicles in El Rehab.", items: ["German Service Center (G.S.C) — Mercedes repair", "Toyota El Rehab — Toyota service"], categories: ["mechanical"] },
+  },
 ];
 
 export default function ServicesPage() {

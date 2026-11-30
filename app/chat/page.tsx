@@ -28,7 +28,8 @@ function useThemeAndLang() {
   return { theme, lang, toggleTheme, toggleLang, mounted };
 }
 
-function whatsappUrl(phone: string): string {
+function whatsappUrl(phone: string | null): string {
+  if (!phone) return "https://wa.me/";
   const digits = phone.replace(/\D/g, "");
   const normalized = digits.startsWith("0")
     ? "20" + digits.slice(1)
@@ -406,7 +407,7 @@ function ChatInner() {
                       textDecoration: "none",
                       flexShrink: 0,
                     }}
-                    title={s.phone}
+                    title={s.phone ?? undefined}
                   >
                     📞
                   </a>
