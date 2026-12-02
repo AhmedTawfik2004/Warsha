@@ -32,12 +32,50 @@ function useThemeAndLang() {
 const CairoMap = dynamic(() => import("./MapInner"), {
   ssr: false,
   loading: () => (
-    <div style={{ height: "100%", width: "100%", background: "var(--bg-secondary)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-tertiary)", fontSize: 13, gap: 10 }}>
-      <div style={{ width: 18, height: 18, borderRadius: "50%", border: "2px solid var(--accent)", borderTopColor: "transparent", animation: "spin 1s linear infinite" }} />
-      Loading map...
+    <div style={{ height: "100%", width: "100%", background: "var(--bg-secondary)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "var(--text-tertiary)", fontSize: 13, gap: 10 }}>
+      <div style={{ width: 20, height: 20, borderRadius: "50%", border: "2px solid var(--accent)", borderTopColor: "transparent", animation: "spin 1s linear infinite" }} />
+      <span>Loading map…</span>
     </div>
   ),
 });
+
+// ── SVG icons ─────────────────────────────────────────────────────────────────
+function SearchIcon({ color }: { color: string }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+  );
+}
+function LocateIcon({ color }: { color: string }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8" strokeWidth="1.5" strokeOpacity=".35"/>
+    </svg>
+  );
+}
+function StarIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg width="10" height="10" viewBox="0 0 24 24" fill={filled ? "#F59E0B" : "none"} stroke="#F59E0B" strokeWidth="2">
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+    </svg>
+  );
+}
+function ChevronIcon({ color, dir }: { color: string; dir: "rtl" | "ltr" }) {
+  return (
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+      style={{ transform: dir === "rtl" ? "rotate(180deg)" : "none" }}>
+      <path d="M9 18l6-6-6-6"/>
+    </svg>
+  );
+}
+function PinIcon({ color }: { color: string }) {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 10c0 6-8 13-8 13s-8-7-8-13a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+    </svg>
+  );
+}
 
 export default function MapPage() {
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
@@ -47,101 +85,179 @@ export default function MapPage() {
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
-  const [showList, setShowList] = useState(false); // mobile: toggle list vs map
+  const [showList, setShowList] = useState(false);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [nearMeActive, setNearMeActive] = useState(false);
 
-  const accentColor = isDark ? "#4A9FA5" : "#2D6A6F";
+  const handleNearMe = () => {
+    if (nearMeActive) { setNearMeActive(false); setUserLocation(null); return; }
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      pos => { setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setNearMeActive(true); },
+      () => setNearMeActive(false)
+    );
+  };
+
+  const accent      = isDark ? "#4A9FA5" : "#2D6A6F";
   const textPrimary = isDark ? "#EAECE9" : "#231F1A";
-  const textSecondary = isDark ? "#8A9E9A" : "#5C5650";
-  const textTertiary = isDark ? "rgba(234,236,233,.35)" : "rgba(35,31,26,.35)";
-  const borderColor = isDark ? "rgba(110,127,119,.15)" : "rgba(35,31,26,.10)";
-  const cardBg = isDark ? "#1C2B2C" : "#FFFFFF";
-  const bgSecondary = isDark ? "#162020" : "#F0ECE4";
+  const textSecondary = isDark ? "#7A9490" : "#5C5650";
+  const textTertiary  = isDark ? "rgba(234,236,233,.35)" : "rgba(35,31,26,.35)";
+  const border      = isDark ? "rgba(110,127,119,.14)" : "rgba(35,31,26,.09)";
+  const cardBg      = isDark ? "#1C2B2C" : "#FFFFFF";
+  const bgBase      = isDark ? "#111A1A" : "#F0ECE4";
+  const bgPanel     = isDark ? "#162020" : "#F8F5EF";
 
   const mapShops = useMemo(() => SHOPS.map(s => ({
     id: s.id, name: s.name, area: s.area, rating: s.rating, reviews: s.reviews,
-    lat: s.lat, lng: s.lng, accent: CATEGORIES.find(c => c.id === s.category)?.accent ?? "#2D6A6F",
+    lat: s.lat, lng: s.lng,
+    accent: CATEGORIES.find(c => c.id === s.category)?.accent ?? "#2D6A6F",
     category: s.category, phone: s.phone,
   })), []);
 
   const filteredShops = useMemo(() => {
-    if (!search) return mapShops;
-    const q = search.toLowerCase();
-    return mapShops.filter(s => s.name.toLowerCase().includes(q) || s.area[lang].toLowerCase().includes(q));
-  }, [search, mapShops, lang]);
+    let shops = mapShops;
+    if (search) {
+      const q = search.toLowerCase();
+      shops = shops.filter(s => s.name.toLowerCase().includes(q) || s.area[lang].toLowerCase().includes(q));
+    }
+    if (nearMeActive && userLocation) {
+      const dist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
+        Math.sqrt(Math.pow(a.lat - b.lat, 2) + Math.pow(a.lng - b.lng, 2));
+      shops = [...shops].sort((a, b) => dist(a, userLocation) - dist(b, userLocation)).slice(0, 15);
+    }
+    return shops;
+  }, [search, mapShops, lang, nearMeActive, userLocation]);
 
   if (!mounted) return null;
 
   return (
-    <div dir={dir} style={{ height: "100dvh", background: "var(--bg)", color: textPrimary, display: "flex", flexDirection: "column", overflow: "hidden", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
+    <div dir={dir} style={{ height: "100dvh", background: bgBase, color: textPrimary, display: "flex", flexDirection: "column", overflow: "hidden", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
       <Navbar lang={lang} theme={theme} onToggleLang={toggleLang} onToggleTheme={toggleTheme} />
 
-      {/* Compact header */}
-      <div style={{ padding: "10px 16px", borderBottom: `1px solid ${borderColor}`, background: bgSecondary, display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-        <Link href="/" style={{ fontSize: 12, color: textTertiary, textDecoration: "none", flexShrink: 0, display: "flex", alignItems: "center", gap: 4 }}
-          onMouseEnter={e => (e.currentTarget.style.color = accentColor)}
+      {/* ── Top toolbar ───────────────────────────────────────────── */}
+      <div style={{ padding: "9px 14px", borderBottom: `1px solid ${border}`, background: bgPanel, display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
+
+        {/* Back link */}
+        <Link href="/"
+          style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: textTertiary, textDecoration: "none", transition: "color .15s" }}
+          onMouseEnter={e => (e.currentTarget.style.color = accent)}
           onMouseLeave={e => (e.currentTarget.style.color = textTertiary)}
         >
-          {dir === "rtl" ? "→" : "←"} {tr.backToHome}
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+            style={{ transform: dir === "rtl" ? "rotate(180deg)" : "none" }}>
+            <path d="M19 12H5M12 5l-7 7 7 7"/>
+          </svg>
+          {tr.backToHome}
         </Link>
 
-        {/* Search */}
-        <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: cardBg, border: `1px solid ${borderColor}`, borderRadius: 10 }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={textTertiary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-          </svg>
+        {/* Search bar */}
+        <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: cardBg, border: `1px solid ${border}`, borderRadius: 10, minWidth: 0 }}>
+          <SearchIcon color={textTertiary} />
           <input type="text" value={search} onChange={e => setSearch(e.target.value)}
-            placeholder={lang === "ar" ? "ابحث عن ورشة..." : "Search workshops..."}
-            style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: textPrimary, fontSize: 13, fontFamily: "inherit", direction: dir, textAlign: dir === "rtl" ? "right" : "left" }}
+            placeholder={lang === "ar" ? "ابحث عن ورشة أو منطقة..." : "Search workshops or area..."}
+            style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: textPrimary, fontSize: 13, fontFamily: "inherit", direction: dir, textAlign: dir === "rtl" ? "right" : "left", minWidth: 0 }}
           />
-          {search && <button onClick={() => setSearch("")} style={{ background: "none", border: "none", cursor: "pointer", color: textTertiary, fontSize: 18, lineHeight: 1, padding: 0 }}>×</button>}
+          {search && (
+            <button onClick={() => setSearch("")} style={{ background: "none", border: "none", cursor: "pointer", color: textTertiary, fontSize: 16, lineHeight: 1, padding: 0, flexShrink: 0 }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 6 6 18M6 6l12 12"/>
+              </svg>
+            </button>
+          )}
         </div>
 
-        {/* Mobile toggle */}
-        <button onClick={() => setShowList(l => !l)} className="warsha-mobile-nav"
-          style={{ display: "none", padding: "8px 12px", borderRadius: 10, border: `1px solid ${borderColor}`, background: showList ? accentColor : cardBg, color: showList ? "#fff" : textSecondary, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap", flexShrink: 0 }}>
-          {showList ? (lang === "ar" ? "الخريطة" : "Map") : (lang === "ar" ? "القائمة" : "List")}
+        {/* Near me button */}
+        <button onClick={handleNearMe} style={{
+          flexShrink: 0, padding: "8px 13px", borderRadius: 10,
+          border: `1px solid ${nearMeActive ? accent : border}`,
+          background: nearMeActive ? accent : cardBg,
+          color: nearMeActive ? "#fff" : textSecondary,
+          fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+          display: "flex", alignItems: "center", gap: 5, whiteSpace: "nowrap",
+          transition: "all .15s",
+        }}>
+          <LocateIcon color={nearMeActive ? "#fff" : accent} />
+          {lang === "ar" ? "قريب مني" : "Near me"}
+        </button>
+
+        {/* Mobile list/map toggle */}
+        <button onClick={() => setShowList(l => !l)} style={{
+          flexShrink: 0, padding: "8px 13px", borderRadius: 10,
+          border: `1px solid ${showList ? accent : border}`,
+          background: showList ? accent : cardBg,
+          color: showList ? "#fff" : textSecondary,
+          fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+          whiteSpace: "nowrap", display: "none",
+        }} className="warsha-toggle-btn">
+          {showList
+            ? (lang === "ar" ? "الخريطة" : "Map")
+            : (lang === "ar" ? "القائمة" : "List")
+          }
         </button>
       </div>
 
-      {/* Main area — map + sidebar */}
+      {/* ── Main area ─────────────────────────────────────────────── */}
       <div style={{ flex: 1, display: "flex", overflow: "hidden", position: "relative" }}>
 
-        {/* Sidebar — hidden on mobile unless showList */}
+        {/* Sidebar */}
         <div style={{
-          width: 280, flexShrink: 0,
-          background: cardBg, borderInlineEnd: `1px solid ${borderColor}`,
+          width: 272, flexShrink: 0,
+          background: cardBg,
+          borderInlineEnd: `1px solid ${border}`,
           display: "flex", flexDirection: "column", overflow: "hidden",
-          // Mobile: absolute overlay
-        }} className="warsha-map-sidebar">
-          <div style={{ padding: "10px 14px", borderBottom: `1px solid ${borderColor}`, background: bgSecondary, display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: textSecondary }}>{tr.mapListHeading}</span>
-            <span style={{ fontSize: 12, fontWeight: 800, color: accentColor }}>{filteredShops.length}</span>
+        }} className="warsha-sidebar">
+
+          {/* Sidebar header */}
+          <div style={{ padding: "10px 14px", borderBottom: `1px solid ${border}`, background: bgPanel, display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: textSecondary, letterSpacing: "0.04em", textTransform: "uppercase" }}>
+              {lang === "ar" ? "الورش" : "Workshops"}
+            </span>
+            <span style={{ fontSize: 13, fontWeight: 800, color: accent }}>{filteredShops.length}</span>
           </div>
+
+          {/* Shop list */}
           <div style={{ flex: 1, overflowY: "auto" }}>
-            {filteredShops.map(shop => {
+            {filteredShops.length === 0 ? (
+              <div style={{ padding: "32px 16px", textAlign: "center", color: textTertiary, fontSize: 13 }}>
+                {lang === "ar" ? "لا توجد نتائج" : "No results"}
+              </div>
+            ) : filteredShops.map(shop => {
               const cat = CATEGORIES.find(c => c.id === shop.category);
               const isSelected = selectedId === shop.id;
+              const catName = lang === "ar" ? cat?.ar : cat?.en;
               return (
-                <button key={shop.id} onClick={() => { setSelectedId(shop.id); setShowList(false); }}
+                <button key={shop.id}
+                  onClick={() => { setSelectedId(shop.id); setShowList(false); }}
                   style={{
                     width: "100%", textAlign: dir === "rtl" ? "right" : "left", direction: dir,
-                    display: "flex", alignItems: "center", gap: 10, padding: "11px 14px",
+                    display: "flex", alignItems: "center", gap: 11, padding: "10px 14px",
                     cursor: "pointer", fontFamily: "inherit",
-                    background: isSelected ? "rgba(45,106,111,.1)" : "transparent",
-                    border: "none", borderBottom: `1px solid ${borderColor}`,
-                    borderInlineStart: isSelected ? `3px solid ${accentColor}` : "3px solid transparent",
+                    background: isSelected ? (isDark ? "rgba(74,159,165,.08)" : "rgba(45,106,111,.06)") : "transparent",
+                    border: "none", borderBottom: `1px solid ${border}`,
+                    borderInlineStart: `2.5px solid ${isSelected ? accent : "transparent"}`,
+                    transition: "background .12s",
                   }}
-                  onMouseEnter={e => { if (!isSelected) (e.currentTarget as HTMLButtonElement).style.background = isDark ? "rgba(255,255,255,.03)" : "rgba(35,31,26,.03)"; }}
+                  onMouseEnter={e => { if (!isSelected) (e.currentTarget as HTMLButtonElement).style.background = isDark ? "rgba(255,255,255,.03)" : "rgba(35,31,26,.025)"; }}
                   onMouseLeave={e => { if (!isSelected) (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
                 >
-                  <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: cat?.accent ?? accentColor }} />
+                  {/* Category dot */}
+                  <div style={{ width: 7, height: 7, borderRadius: "50%", flexShrink: 0, background: cat?.accent ?? accent, opacity: isSelected ? 1 : 0.7 }} />
+
+                  {/* Text */}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: isSelected ? accentColor : textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shop.name}</div>
-                    <div style={{ fontSize: 11, color: textTertiary, marginTop: 1 }}>{shop.area[lang]} · {lang === "ar" ? cat?.ar : cat?.en}</div>
+                    <div style={{ fontSize: 13, fontWeight: isSelected ? 700 : 600, color: isSelected ? accent : textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.3 }}>
+                      {shop.name}
+                    </div>
+                    <div style={{ fontSize: 11, color: textTertiary, marginTop: 2, display: "flex", alignItems: "center", gap: 3 }}>
+                      <PinIcon color={textTertiary} />
+                      {shop.area[lang]}{catName ? ` · ${catName}` : ""}
+                    </div>
                   </div>
-                  <div style={{ fontSize: 12, color: textSecondary, flexShrink: 0, display: "flex", alignItems: "center", gap: 2 }}>
-                    <span style={{ color: "#F59E0B" }}>★</span>
-                    <span style={{ fontWeight: 700 }}>{shop.rating}</span>
+
+                  {/* Rating */}
+                  <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 3 }}>
+                    <StarIcon filled={true} />
+                    <span style={{ fontSize: 12, fontWeight: 700, color: textSecondary }}>{shop.rating}</span>
                   </div>
                 </button>
               );
@@ -149,53 +265,56 @@ export default function MapPage() {
           </div>
         </div>
 
-        {/* Map */}
-        <div style={{ flex: 1, position: "relative", minWidth: 0 }}>
-          <CairoMap shops={filteredShops} theme={theme} lang={lang} selectedId={selectedId} />
+        {/* Map panel */}
+        <div style={{ flex: 1, position: "relative", minWidth: 0, padding: 10 }}>
+          <div style={{ height: "100%", borderRadius: 14, overflow: "hidden", boxShadow: isDark ? "0 4px 24px rgba(0,0,0,.35)" : "0 4px 24px rgba(0,0,0,.1)" }}>
+            <CairoMap shops={filteredShops} theme={theme} lang={lang} selectedId={selectedId} />
+          </div>
         </div>
       </div>
 
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        /* Mobile: sidebar hidden, map full screen by default */
-        @media (max-width: 768px) {
-          .warsha-map-sidebar {
-            position: absolute !important;
-            top: 0; left: 0; right: 0; bottom: 0;
-            width: 100% !important;
-            z-index: 10;
-            display: none !important;
-          }
-        }
-      `}</style>
-
-      {/* Mobile: show list as overlay when toggled */}
+      {/* ── Mobile full-screen list overlay ──────────────────────── */}
       {showList && (
-        <div style={{
-          position: "fixed", top: "calc(var(--nav-h) + 52px)", left: 0, right: 0, bottom: 0, zIndex: 20,
-          background: cardBg, overflowY: "auto", direction: dir,
-        }}>
-          <div style={{ padding: "10px 14px", borderBottom: `1px solid ${borderColor}`, background: bgSecondary, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: textSecondary }}>{filteredShops.length} {lang === "ar" ? "ورشة" : "workshops"}</span>
+        <div style={{ position: "fixed", inset: 0, top: "calc(var(--nav-h, 56px) + 50px)", zIndex: 30, background: cardBg, overflowY: "auto", direction: dir }}>
+          <div style={{ padding: "10px 14px", borderBottom: `1px solid ${border}`, background: bgPanel, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: textSecondary }}>
+              {filteredShops.length} {lang === "ar" ? "ورشة" : "workshops"}
+            </span>
           </div>
           {filteredShops.map(shop => {
             const cat = CATEGORIES.find(c => c.id === shop.category);
             return (
-              <button key={shop.id} onClick={() => { setSelectedId(shop.id); setShowList(false); }}
-                style={{ width: "100%", textAlign: dir === "rtl" ? "right" : "left", direction: dir, display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", cursor: "pointer", fontFamily: "inherit", background: "transparent", border: "none", borderBottom: `1px solid ${borderColor}` }}
+              <button key={shop.id}
+                onClick={() => { setSelectedId(shop.id); setShowList(false); }}
+                style={{ width: "100%", textAlign: dir === "rtl" ? "right" : "left", direction: dir, display: "flex", alignItems: "center", gap: 12, padding: "13px 16px", cursor: "pointer", fontFamily: "inherit", background: "transparent", border: "none", borderBottom: `1px solid ${border}` }}
               >
-                <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: cat?.accent ?? accentColor }} />
+                <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: cat?.accent ?? accent }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 600, color: textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shop.name}</div>
-                  <div style={{ fontSize: 12, color: textTertiary, marginTop: 2 }}>{shop.area[lang]} · {lang === "ar" ? cat?.ar : cat?.en}</div>
+                  <div style={{ fontSize: 12, color: textTertiary, marginTop: 2, display: "flex", alignItems: "center", gap: 3 }}>
+                    <PinIcon color={textTertiary} />
+                    {shop.area[lang]}
+                  </div>
                 </div>
-                <span style={{ fontSize: 12, color: "#F59E0B", fontWeight: 700, flexShrink: 0 }}>★ {shop.rating}</span>
+                <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 3 }}>
+                  <StarIcon filled={true} />
+                  <span style={{ fontSize: 13, fontWeight: 700, color: textSecondary }}>{shop.rating}</span>
+                  <ChevronIcon color={textTertiary} dir={dir} />
+                </div>
               </button>
             );
           })}
         </div>
       )}
+
+      <style>{`
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+          .warsha-sidebar { display: none !important; }
+          .warsha-toggle-btn { display: flex !important; }
+        }
+      `}</style>
     </div>
   );
 }
