@@ -483,13 +483,18 @@ function createChatId(prefix: string) {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
+function trimGeminiHistory(history: GeminiMsg[]) {
+  const trimmed = history.slice(-20);
+  return trimmed[0]?.role === "model" ? trimmed.slice(1) : trimmed;
+}
+
 function createGreeting(lang: Lang, id = "greeting"): ChatMsg {
   return {
     id,
     role: "ai",
     text: lang === "ar"
-      ? "أهلاً! أنا مساعد وَرْشة 🔧\n\nاكتب مشكلة سيارتك بكلامك العادي — سواء صوت غريب، مشكلة في الماشي، دخان، لمبة على الداشبورد، أو أي حاجة حاسس بيها.\n\nهقدر أساعدك تتعرف على السبب المحتمل."
-      : "Hey! I'm Warsha's AI assistant 🔧\n\nTell me about your car problem in your own words — a strange sound, something feels off, a warning light, smoke, anything you've noticed.\n\nI'll help you figure out what it might be.",
+      ? "أهلاً! أنا مساعد وَرْشة 🔧\n\nعشان أقدر أساعدك بشكل دقيق — إيه ماركة وموديل وسنة سيارتك؟\n\nمثلاً: تويوتا كورولا ٢٠١٨، أو كيا سيراتو ٢٠٢١"
+      : "Hey! I'm Warsha's AI assistant 🔧\n\nTo give you the most accurate diagnosis and pricing — what's your car's make, model, and year?\n\nExample: Toyota Corolla 2018, or Kia Cerato 2021",
   };
 }
 
@@ -504,13 +509,17 @@ function DiagnoseInner() {
 
   // ── Chat state ──
   const [messages, setMessages]         = useState<ChatMsg[]>([]);
-  const [chatInput, setChatInput]       = useState(() => searchParams.get("q") ?? "");
+  const [chatInput, setChatInput]       = useState("");
   const [isTyping,  setIsTyping]        = useState(false);
   const [turnCount, setTurnCount]       = useState(0);
   const [lastUserText, setLastUserText] = useState("");
   const [geminiHistory, setGeminiHistory] = useState<GeminiMsg[]>([]); // full history for API
   const chatEndRef = React.useRef<HTMLDivElement>(null);
   const displayedMessages = messages.length > 0 ? messages : [createGreeting(lang)];
+
+  // ── Car context for chat ──
+  const [chatBrand, setChatBrand] = useState("");
+  const [carStepDone, setCarStepDone] = useState(false);
 
   // parts
   const [partSearch,    setPartSearch]    = useState("");
@@ -556,6 +565,21 @@ function DiagnoseInner() {
     ]);
     setChatInput("");
 
+    // ── First turn: collect car info ──────────────────────────────────────────
+    if (!carStepDone) {
+      setCarStepDone(true);
+      // Store raw answer as car context (e.g. "Toyota Corolla 2018")
+      setChatBrand(raw);
+      setChatInput(searchParams.get("q") ?? "");
+      const nextMsg = lang === "ar"
+        ? `تمام! سيارة ${raw} 👍\n\nدلوقتي وصّفلي المشكلة اللي بتواجهها — صوت غريب، مشكلة في الماشي، دخان، لمبة على الداشبورد، أو أي حاجة حاسس بيها.`
+        : `Got it! ${raw} 👍\n\nNow tell me what's wrong — a strange noise, warning light, something feels off, smoke, anything you've noticed.`;
+      addAiMessage(nextMsg);
+      return;
+    }
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const carContext = chatBrand || undefined; // "Toyota Corolla 2018" or whatever user typed
     const accumulated = lastUserText ? `${lastUserText} ${raw}` : raw;
     setLastUserText(accumulated);
     const newTurn = turnCount + 1;
@@ -563,13 +587,13 @@ function DiagnoseInner() {
     setIsTyping(true);
 
     // Build new history including this user message
-    const newHistory: GeminiMsg[] = [...geminiHistory, { role: "user", text: raw }];
+    const newHistory = trimGeminiHistory([...geminiHistory, { role: "user", text: raw }]);
 
     try {
       const res = await fetch("/api/diagnose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: newHistory, lang }),
+        body: JSON.stringify({ messages: newHistory, lang, carContext }),
       });
 
       const data = await res.json() as { text?: string; error?: string };
@@ -579,12 +603,12 @@ function DiagnoseInner() {
       const aiText = data.text.trim();
 
       // Update Gemini history with both user msg and AI reply
-      const updatedHistory: GeminiMsg[] = [...newHistory, { role: "model", text: aiText }];
+      const updatedHistory = trimGeminiHistory([...newHistory, { role: "model", text: aiText }]);
       setGeminiHistory(updatedHistory);
 
       setIsTyping(false);
 
-      // Also try keyword scorer — if high confidence, attach structured card
+      // Also try keyword scorer — if high confidence, attach structured card with nearest workshops
       const diagnosis = diagnoseScored(accumulated, lang);
       if (diagnosis && diagnosis.confidence === "high" && newTurn >= 1) {
         const matchedCat = CATEGORIES.find(c => c.id === diagnosis.result.category) ?? null;
@@ -615,17 +639,23 @@ function DiagnoseInner() {
     setLastUserText("");
     setChatInput("");
     setGeminiHistory([]);
+    setChatBrand("");
+    setCarStepDone(false);
     setMessages([{
       ...createGreeting(lang, createChatId("greeting")),
       text: lang === "ar"
-        ? "أهلاً مجدداً! 👋 اكتب مشكلة سيارتك وأنا هساعدك."
-        : "Hey again! 👋 Describe your car problem and I'll help you out.",
+        ? "أهلاً مجدداً! 🔧\n\nعشان أقدر أساعدك بشكل دقيق — إيه ماركة وموديل وسنة سيارتك؟"
+        : "Hey again! 🔧\n\nTo give you accurate diagnosis and pricing — what's your car's make, model, and year?",
     }]);
   }
 
-  const suggestions = lang === "ar"
+  const problemSuggestions = lang === "ar"
     ? ["التكييف مش بيبرد","المحرك بيسخن","صوت طقطقة في المحرك","البطارية ماتت","شرخ في الزجاج","لمبة تحذير على الداشبورد","صوت في الفرامل","هزة في السيارة","صوت في الجير","فقدان قوة"]
     : ["AC not cooling","Engine overheating","Engine knocking","Battery dead","Cracked windscreen","Check engine light on","Brake noise","Car vibrating","Gear noise","Loss of power"];
+  const carSuggestions = lang === "ar"
+    ? ["تويوتا كورولا ٢٠١٨","كيا سيراتو ٢٠٢١","هيونداي إلنترا ٢٠٢٠"]
+    : ["Toyota Corolla 2018","Kia Cerato 2021","Hyundai Elantra 2020"];
+  const suggestions = carStepDone ? problemSuggestions : carSuggestions;
 
   const modelsForBrand = CAR_MODELS.filter(c => c.brand === selectedBrand);
   const selectedCarModel = CAR_MODELS.find(c => c.brand === selectedBrand && c.model === selectedModel) ?? null;
@@ -663,7 +693,11 @@ function DiagnoseInner() {
 
   // ── Render a diagnosis result card ──
   function DiagResultCard({ match, matchedCat }: { match: {result:DiagResult;confidence:"high"|"medium"|"low"}; matchedCat: (typeof CATEGORIES)[number] | null }) {
-    const matchedShops = SHOPS.filter(s => s.category === match.result.category).slice(0,3);
+    // Sort shops by rating desc, take top 3 for this category
+    const matchedShops = SHOPS
+      .filter(s => s.category === match.result.category)
+      .sort((a,b) => (b.rating ?? 0) - (a.rating ?? 0))
+      .slice(0,3);
     const u = URGENCY[match.result.urgency];
     return (
       <div style={{ display:"flex", flexDirection:"column", gap:10, marginTop:8 }}>
@@ -696,7 +730,9 @@ function DiagnoseInner() {
               <span style={{ fontSize:18 }}>💰</span>
               <div>
                 <p style={{ fontSize:10, color:textTer, margin:"0 0 2px" }}>
-                  {lang === "ar" ? "متوسط تكلفة الإصلاح — السوق المصري ٢٠٢٤–٢٠٢٥" : "Est. repair cost — Egyptian market 2024–2025"}
+                  {chatBrand
+                    ? (lang === "ar" ? `متوسط تكلفة الإصلاح لـ${chatBrand} — السوق المصري ٢٠٢٤–٢٠٢٥` : `Est. repair cost for ${chatBrand} — Egyptian market 2024–2025`)
+                    : (lang === "ar" ? "متوسط تكلفة الإصلاح — السوق المصري ٢٠٢٤–٢٠٢٥" : "Est. repair cost — Egyptian market 2024–2025")}
                 </p>
                 <p style={{ fontSize:14, fontWeight:800, color:textPri, margin:0 }}>
                   {lang === "ar" ? match.result.cost_ar : match.result.cost_en}
@@ -709,9 +745,23 @@ function DiagnoseInner() {
         {/* Workshops */}
         {matchedShops.length > 0 && matchedCat && (
           <div>
-            <p style={{ fontSize:11, color:textTer, margin:"0 0 8px", textTransform:"uppercase", letterSpacing:".06em" }}>
-              {lang === "ar" ? "ورش متخصصة قريبة" : "Nearby specialist workshops"}
-            </p>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
+              <p style={{ fontSize:11, color:textTer, margin:0, textTransform:"uppercase", letterSpacing:".06em" }}>
+                {lang === "ar" ? "ورش متخصصة — الأعلى تقييماً" : "Top-rated specialist workshops"}
+              </p>
+              <Link href={`/map?cat=${match.result.category}`} style={{
+                display:"inline-flex", alignItems:"center", gap:5, fontSize:11, fontWeight:700,
+                color:accent, textDecoration:"none", padding:"4px 10px", borderRadius:8,
+                background:accentMuted, border:`1px solid ${accentBorder}`,
+              }}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+                  <line x1="9" y1="3" x2="9" y2="18"/>
+                  <line x1="15" y1="6" x2="15" y2="21"/>
+                </svg>
+                {lang === "ar" ? "عرض على الخريطة" : "Show on map"}
+              </Link>
+            </div>
             <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
               {matchedShops.map(shop => (
                 <Link key={shop.id} href={`/shop/${shop.id}`} style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 14px", borderRadius:12, background:surface, border:`1px solid ${border}`, textDecoration:"none" }}
@@ -721,18 +771,31 @@ function DiagnoseInner() {
                   <div style={{ width:36, height:36, borderRadius:9, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:17, flexShrink:0 }}>{matchedCat.icon}</div>
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ fontSize:13, fontWeight:700, color:textPri }}>{shop.name}</div>
-                    <div style={{ fontSize:11, color:textTer }}>📍 {shop.area[lang]}</div>
+                    <div style={{ fontSize:11, color:textTer }}>
+                      <span style={{ marginInlineEnd:6 }}>📍 {shop.area[lang]}</span>
+                      {shop.rating && <span style={{ color:accent }}>★ {shop.rating}</span>}
+                    </div>
                   </div>
-                  <div style={{ flexShrink:0, textAlign:"center" }}>
-                    <div style={{ fontSize:12, fontWeight:700, color:accent }}>★ {shop.rating}</div>
-                    <span style={{ fontSize:10, color:textTer }}>{lang === "ar" ? "عرض" : "View"}</span>
+                  <div style={{ flexShrink:0 }}>
+                    <span style={{ fontSize:11, color:accent, fontWeight:700 }}>{lang === "ar" ? "عرض ←" : "View →"}</span>
                   </div>
                 </Link>
               ))}
             </div>
-            <Link href={`/workshops?cat=${match.result.category}`} style={{ display:"inline-flex", alignItems:"center", gap:4, marginTop:8, fontSize:12, color:accent, textDecoration:"none", fontWeight:600 }}>
-              {lang === "ar" ? "كل الورش المتخصصة ←" : "All specialist workshops →"}
-            </Link>
+            <div style={{ display:"flex", gap:8, marginTop:10 }}>
+              <Link href={`/map?cat=${match.result.category}`} style={{
+                flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:6,
+                padding:"10px", borderRadius:10, background:accent, color:"#fff",
+                fontSize:12, fontWeight:700, textDecoration:"none",
+              }}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+                  <line x1="9" y1="3" x2="9" y2="18"/>
+                  <line x1="15" y1="6" x2="15" y2="21"/>
+                </svg>
+                {lang === "ar" ? "ابحث عن ورشة قريبة منك" : "Find a workshop near me"}
+              </Link>
+            </div>
           </div>
         )}
 
@@ -800,11 +863,13 @@ function DiagnoseInner() {
             {/* ── Chat thread ── */}
             <div style={{ flex:1, paddingTop:20, paddingBottom:8, display:"flex", flexDirection:"column", gap:14 }}>
 
-              {/* Quick suggestions — only show before first user message */}
+              {/* Suggestions follow the current car-details or diagnosis step */}
               {turnCount === 0 && (
                 <div style={{ padding:"10px 0" }}>
                   <p style={{ fontSize:11, color:textTer, marginBottom:9, textTransform:"uppercase", letterSpacing:".06em" }}>
-                    {lang === "ar" ? "أمثلة سريعة — اضغط أو اكتب بنفسك" : "Quick examples — tap or type your own"}
+                    {lang === "ar"
+                      ? (carStepDone ? "وصف المشكلة — اختار أو اكتب بنفسك" : "أمثلة للسيارة — اختار أو اكتب سيارتك")
+                      : (carStepDone ? "Problem examples — tap or describe your own" : "Car examples — tap or enter your car")}
                   </p>
                   <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
                     {suggestions.map(s => (
@@ -887,8 +952,9 @@ function DiagnoseInner() {
                   onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                   placeholder={lang === "ar"
-                    ? "صف مشكلة سيارتك هنا... (Enter للإرسال)"
-                    : "Describe your car problem here... (Enter to send)"}
+                    ? (carStepDone ? "صف مشكلة سيارتك هنا... (Enter للإرسال)" : "اكتب ماركة وموديل وسنة سيارتك...")
+                    : (carStepDone ? "Describe your car problem here... (Enter to send)" : "Enter your car make, model, and year...")}
+                  maxLength={carStepDone ? 2_000 : 200}
                   rows={2}
                   style={{
                     flex:1, padding:"11px 14px", borderRadius:14,
