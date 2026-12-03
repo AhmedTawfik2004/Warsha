@@ -1,32 +1,47 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useSyncExternalStore, Suspense } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
 import { CATEGORIES, SHOPS, type Lang } from "../lib/translations";
 
 // ─── theme hook ───────────────────────────────────────────────────────────────
+type Theme = "dark" | "light";
+
+function subscribeToSettings(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("warsha-settings-change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("warsha-settings-change", onChange);
+  };
+}
+
+function getThemeSnapshot(): Theme {
+  return localStorage.getItem("warsha-theme") === "light" ? "light" : "dark";
+}
+
+function getLangSnapshot(): Lang {
+  return localStorage.getItem("warsha-lang") === "en" ? "en" : "ar";
+}
+
 function useThemeAndLang() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [lang, setLang] = useState<Lang>("ar");
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setTheme((localStorage.getItem("warsha-theme") as any) || "dark");
-    setLang((localStorage.getItem("warsha-lang") as any) || "ar");
-    setMounted(true);
-  }, []);
+  const theme = useSyncExternalStore<Theme>(subscribeToSettings, getThemeSnapshot, () => "dark");
+  const lang = useSyncExternalStore<Lang>(subscribeToSettings, getLangSnapshot, () => "ar");
+  const mounted = useSyncExternalStore<boolean>(subscribeToSettings, () => true, () => false);
   const toggleTheme = useCallback(() => {
     const n = theme === "dark" ? "light" : "dark";
-    setTheme(n); localStorage.setItem("warsha-theme", n);
+    localStorage.setItem("warsha-theme", n);
     document.documentElement.setAttribute("data-theme", n);
+    window.dispatchEvent(new Event("warsha-settings-change"));
   }, [theme]);
   const toggleLang = useCallback(() => {
     const n: Lang = lang === "ar" ? "en" : "ar";
-    setLang(n); localStorage.setItem("warsha-lang", n);
+    localStorage.setItem("warsha-lang", n);
     document.documentElement.setAttribute("lang", n);
     document.documentElement.setAttribute("dir", n === "ar" ? "rtl" : "ltr");
+    window.dispatchEvent(new Event("warsha-settings-change"));
   }, [lang]);
   return { theme, lang, toggleTheme, toggleLang, mounted };
 }
@@ -40,65 +55,95 @@ type DiagResult = {
 };
 
 const PROBLEM_MAP: { keywords_ar: string[]; keywords_en: string[]; result: DiagResult }[] = [
+  // ── A/C ──────────────────────────────────────────────────────────────────────
   {
-    keywords_ar: ["تكييف","مش بيبرد","حار جوه","فريون","كمبروسور","مفيش تبريد","سخن جوه","بيبرد شوية","ضعيف التبريد","الهواء سخن","مكيف","تبريد ضعيف","ريح دافية","مافيش برد"],
-    keywords_en: ["ac","a/c","air con","not cooling","hot inside","no cold","air conditioning","warm air","blowing hot","weak cooling","refrigerant","compressor","hvac","climate"],
-    result: { category:"car_ac", urgency:"safe", diagnosis_ar:"على الأرجح مشكلة في شحن الفريون أو الكمبروسور. ممكن يكون فيه تسريب في دائرة التكييف أو الكمبروسور محتاج صيانة.", diagnosis_en:"Most likely a refrigerant recharge or faulty compressor. There may be a leak in the A/C circuit.", cost_ar:"تكلفة متوقعة: ٤٠٠ – ١٢٠٠ جنيه", cost_en:"Estimated cost: 400 – 1,200 EGP" },
+    keywords_ar: ["تكييف","مش بيبرد","حار جوه","فريون","كمبروسور","مفيش تبريد","سخن جوه","بيبرد شوية","ضعيف التبريد","الهواء سخن","مكيف","تبريد ضعيف","ريح دافية","مافيش برد","الهوا دافي","هواء دافي","الكمبروسور","مش شاغل","لمبة التكييف","تبريد مش كويس","حاسس بحر","جوا السيارة حر","ما بيبردش","فشة","مافيش هوا بارد"],
+    keywords_en: ["ac","a/c","air con","not cooling","hot inside","no cold","air conditioning","warm air","blowing hot","weak cooling","refrigerant","compressor","hvac","climate","ac not working","ac off","no cool air","air not cold","heat inside","car hot","feels warm","freon","coolant gas"],
+    result: { category:"car_ac", urgency:"safe", diagnosis_ar:"على الأرجح مشكلة في شحن الفريون أو الكمبروسور. ممكن يكون فيه تسريب في دائرة التكييف أو الكمبروسور محتاج صيانة.\n\n🔧 الأسباب الشائعة:\n• نقص الفريون / تسريب\n• الكمبروسور أو المكثف معطل\n• فلتر الكابينة مسدود\n• دائرة كهرباء التكييف", diagnosis_en:"Most likely a refrigerant recharge or faulty compressor. There may be a leak in the A/C circuit.\n\n🔧 Common causes:\n• Low / leaked refrigerant\n• Faulty compressor or condenser\n• Blocked cabin filter\n• A/C electrical circuit fault", cost_ar:"تكلفة متوقعة: ٤٠٠ – ٢٠٠٠ جنيه", cost_en:"Estimated cost: 400 – 2,000 EGP" },
   },
+  // ── OVERHEATING ──────────────────────────────────────────────────────────────
   {
-    keywords_ar: ["سخن المحرك","درجة حرارة عالية","دخان","بخار","راديتير","ماية سخنة","بيسخن","ترمستات","مياه التبريد","حرارة زيادة","بيسخن أوي","عقرب الحرارة","بيغلي"],
-    keywords_en: ["overheat","temperature","hot engine","smoke","steam","boiling","coolant","radiator","thermostat","overheating","engine hot","temperature gauge","water pump","red temp"],
-    result: { category:"mechanical", urgency:"stop", diagnosis_ar:"تحذير: المحرك يسخن — ايقف السيارة فوراً. السبب على الأرجح تسريب في سائل التبريد أو الراديتير أو الترموستات.", diagnosis_en:"Warning: Engine overheating — stop immediately. Likely cause: coolant leak, faulty radiator or thermostat.", cost_ar:"تكلفة متوقعة: ٨٠٠ – ٣٠٠٠ جنيه", cost_en:"Estimated cost: 800 – 3,000 EGP" },
+    keywords_ar: ["سخن المحرك","درجة حرارة عالية","دخان","بخار","راديتير","ماية سخنة","بيسخن","ترمستات","مياه التبريد","حرارة زيادة","بيسخن أوي","عقرب الحرارة","بيغلي","طالع دخان","دخان أبيض","المحرك بيسخن","عقرب الحرارة على الأحمر","الحرارة بترتفع","برودة المحرك","الماية بتغلي","دخان من المحرك","فيه بخار"],
+    keywords_en: ["overheat","temperature","hot engine","smoke","steam","boiling","coolant","radiator","thermostat","overheating","engine hot","temperature gauge","water pump","red temp","temp rising","white smoke","smoking","engine smoking","gauge high","temp warning","coolant leak","overheated","running hot"],
+    result: { category:"mechanical", urgency:"stop", diagnosis_ar:"⛔ تحذير خطير: المحرك يسخن — أوقف السيارة فوراً وانتظر تبرد.\n\n🔧 الأسباب الشائعة:\n• تسريب في سائل التبريد\n• الراديتير أو الترموستات معطل\n• طرمبة الماء أو حزام التوقيت\n• الجوانة (رأس السيلندر) — أخطر سبب", diagnosis_en:"⛔ Serious warning: Engine overheating — stop immediately and let it cool.\n\n🔧 Common causes:\n• Coolant leak\n• Faulty radiator or thermostat\n• Water pump or timing belt failure\n• Head gasket blown — most dangerous cause", cost_ar:"تكلفة متوقعة: ٨٠٠ – ٦٠٠٠ جنيه", cost_en:"Estimated cost: 800 – 6,000 EGP" },
   },
+  // ── ENGINE KNOCKING / NOISE ───────────────────────────────────────────────
   {
-    keywords_ar: ["طقطقة","صوت في المحرك","دقدقة","طرقعة","صوت غريب","صوت خبط","خربشة","حاجة بتدق","صوت ضربات"],
-    keywords_en: ["knocking","knock","ticking","rattling","rattle","clunking","engine noise","tapping","banging","engine knock"],
-    result: { category:"mechanical", urgency:"caution", diagnosis_ar:"صوت الطقطقة ممكن يكون من: زيت منخفض، تيمنج مشكلة، برينجات بالية، أو صمامات محتاجة ضبط.", diagnosis_en:"Knocking could indicate: low oil, timing issue, worn bearings, or valves needing adjustment.", cost_ar:"تكلفة متوقعة: ٤٠٠ – ٥٠٠٠ جنيه", cost_en:"Estimated cost: 400 – 5,000 EGP" },
+    keywords_ar: ["طقطقة","صوت في المحرك","دقدقة","طرقعة","صوت غريب","صوت خبط","خربشة","حاجة بتدق","صوت ضربات","صوت زي الطرق","حاجة بتطق في المحرك","دق خفيف","دق تقيل","صوت بيزيد مع السرعة","صوت عند التسريع","صوت في الموتور","صوت زعيق من المحرك","طرق في أعلى الموتور","صوت زي الصفيح"],
+    keywords_en: ["knocking","knock","ticking","rattling","rattle","clunking","engine noise","tapping","banging","engine knock","metallic noise","tapping engine","clicking engine","rattling engine","noise from engine","engine sounds","clanking","pinging","diesel knock","lifter noise","tappet noise","noise gets louder","noise at speed","noise accelerating"],
+    result: { category:"mechanical", urgency:"caution", diagnosis_ar:"صوت الطقطقة في المحرك يحتاج فحص عاجل.\n\n🔧 الأسباب الشائعة حسب نوع الصوت:\n• دق خفيف منتظم → زيت منخفض أو صمامات\n• دق تقيل مع التسريع → برينجات الكرنك\n• طقطقة عليا → تيمنج أو صمامات\n• زعيق من فوق → سير التوقيت أو الكاتينة", diagnosis_en:"Engine knocking needs urgent inspection.\n\n🔧 Common causes by sound type:\n• Light regular tick → low oil or valve adjustment\n• Heavy knock on acceleration → rod/main bearings\n• Upper tapping → timing chain or valvetrain\n• Squealing from top → timing belt or tensioner", cost_ar:"تكلفة متوقعة: ٤٠٠ – ٨٠٠٠ جنيه", cost_en:"Estimated cost: 400 – 8,000 EGP" },
   },
+  // ── TYRES ─────────────────────────────────────────────────────────────────
   {
-    keywords_ar: ["إطار","عجلة","واطي","ثقب","جنط","ضبط زوايا","موازنة","بانشر","الدواليب","الكاوتش","تاير","انتفاخ في الإطار"],
-    keywords_en: ["tyre","tire","flat","puncture","wheel","rim","alignment","balance","blowout","flat tyre","worn tyre","tyre pressure"],
-    result: { category:"tires", urgency:"caution", diagnosis_ar:"مشكلة في الإطارات — ممكن ثقب أو إطار بالي أو محتاج ضبط زوايا وموازنة.", diagnosis_en:"Tyre issue — possible puncture, worn tyre, or wheel alignment and balancing needed.", cost_ar:"تكلفة متوقعة: ٥٠ – ٢٥٠٠ جنيه", cost_en:"Estimated cost: 50 – 2,500 EGP" },
+    keywords_ar: ["إطار","عجلة","واطي","ثقب","جنط","ضبط زوايا","موازنة","بانشر","الدواليب","الكاوتش","تاير","انتفاخ في الإطار","الإطار فاضي","الكاوتش واطي","السيارة بتميل","السيارة بتجذب","عجلة واطية","هزة في المقود","الكاوتش نفضت"],
+    keywords_en: ["tyre","tire","flat","puncture","wheel","rim","alignment","balance","blowout","flat tyre","worn tyre","tyre pressure","pulling left","pulling right","car pulls","wheel wobble","flat wheel","deflated","tyre noise","road noise","steering vibration","uneven wear","bald tyre"],
+    result: { category:"tires", urgency:"caution", diagnosis_ar:"مشكلة في الإطارات أو الجنوط.\n\n🔧 الأسباب الشائعة:\n• ثقب أو بانشر\n• الكاوتش بالي أو منتهي\n• ضبط الزوايا أو الموازنة غلط\n• انتفاخ جانبي (خطير — غير فوراً)", diagnosis_en:"Tyre or wheel issue detected.\n\n🔧 Common causes:\n• Puncture or slow leak\n• Worn or bald tyre\n• Wheel alignment or balancing needed\n• Sidewall bulge (dangerous — replace immediately)", cost_ar:"تكلفة متوقعة: ٥٠ – ٣٠٠٠ جنيه", cost_en:"Estimated cost: 50 – 3,000 EGP" },
   },
+  // ── BRAKES ───────────────────────────────────────────────────────────────
   {
-    keywords_ar: ["فرامل","صوت عند الوقوف","مش بتوقف","طقطقة في الفرامل","كاليبر","تيل الفرامل","الفرامل ضعيفة","صرير عند الوقوف","البيدال ناعم","الفرامل سخنة"],
-    keywords_en: ["brake","grinding","squeaking","stopping","brake pad","abs","brake noise","soft brake","brake pedal","won't stop","squeal","caliper"],
-    result: { category:"mechanical", urgency:"stop", diagnosis_ar:"تحذير: مشكلة في الفرامل — خطيرة جداً. صوت الطحن يعني تآكل التيل. توجه للورشة فوراً.", diagnosis_en:"Warning: Brake issue — very dangerous. Grinding means pads are worn to metal. Go to a workshop immediately.", cost_ar:"تكلفة متوقعة: ٦٠٠ – ٢٠٠٠ جنيه", cost_en:"Estimated cost: 600 – 2,000 EGP" },
+    keywords_ar: ["فرامل","صوت عند الوقوف","مش بتوقف","طقطقة في الفرامل","كاليبر","تيل الفرامل","الفرامل ضعيفة","صرير عند الوقوف","البيدال ناعم","الفرامل سخنة","صوت صرير","الفرامل بتطق","حاسس بهزة عند الفرامل","البدال بيرتجف","دواسة الفرامل واطية","الفرامل مش شايلة","حاسس السيارة مش بتوقف","صوت زعيق عند الوقوف","الفرامل بتجذب"],
+    keywords_en: ["brake","grinding","squeaking","stopping","brake pad","abs","brake noise","soft brake","brake pedal","won't stop","squeal","caliper","brakes","brake fade","pedal soft","brake vibration","shuddering","brake shimmy","brake drag","car won't stop","brakes hot","brake failure","emergency stop","brake fluid","grinding noise stopping","squealing brakes"],
+    result: { category:"mechanical", urgency:"stop", diagnosis_ar:"⛔ تحذير: مشكلة في الفرامل — خطيرة جداً على سلامتك.\n\n🔧 الأسباب الشائعة:\n• تيل الفرامل منتهي (صوت الطحن)\n• قرص الفرامل بالي أو مهشوم\n• كاليبر مقفول أو مسرب\n• سائل الفرامل منخفض\n• ABS سنسور معطل", diagnosis_en:"⛔ Warning: Brake issue — very dangerous.\n\n🔧 Common causes:\n• Worn brake pads (grinding sound)\n• Warped or scored brake disc\n• Seized or leaking caliper\n• Low brake fluid\n• Faulty ABS sensor", cost_ar:"تكلفة متوقعة: ٦٠٠ – ٣٠٠٠ جنيه", cost_en:"Estimated cost: 600 – 3,000 EGP" },
   },
+  // ── BATTERY / ELECTRICAL / WON'T START ──────────────────────────────────
   {
-    keywords_ar: ["بطارية","مش بيشتغل","كهرباء","استارتر","مش بتشتعل","الشمعات","ولا بيشتغل","مفيش كهرباء","البطارية فضيت","الإضاءة ضعيفة"],
-    keywords_en: ["battery","won't start","dead","electric","starter","no power","electrical","spark plug","ignition","fuse","alternator","no crank","dead battery","dim lights"],
-    result: { category:"auto_electric", urgency:"caution", diagnosis_ar:"على الأرجح مشكلة في البطارية أو الكهرباء. ممكن البطارية فرغت أو فيه مشكلة في الاستارتر أو الشمعات.", diagnosis_en:"Likely a battery or electrical issue. Battery may be dead or fault in starter, spark plugs or wiring.", cost_ar:"تكلفة متوقعة: ٣٠٠ – ١٨٠٠ جنيه", cost_en:"Estimated cost: 300 – 1,800 EGP" },
+    keywords_ar: ["بطارية","مش بيشتغل","كهرباء","استارتر","مش بتشتعل","الشمعات","ولا بيشتغل","مفيش كهرباء","البطارية فضيت","الإضاءة ضعيفة","السيارة مش بتدور","بتدور بس مش بتشتغل","صوت نق نق","إضاءة خافتة","الموتور مش بيلف","مش بتفتح الأبواب","أبواب مش بتفتح","مفيش صوت عند الإشعال","كل مرة مش بتشتغل","الكهرباء وقف"],
+    keywords_en: ["battery","won't start","dead","electric","starter","no power","electrical","spark plug","ignition","fuse","alternator","no crank","dead battery","dim lights","won't crank","clicking noise","click click","key turn nothing","car not starting","engine won't turn","no ignition","lights dim","battery warning","discharge","drained battery","flat battery","jump start","won't turn over"],
+    result: { category:"diagnostics", urgency:"caution", diagnosis_ar:"مشكلة في الكهرباء أو الاستارتر أو البطارية.\n\n🔧 الأسباب الشائعة:\n• البطارية فرغت أو منتهية\n• أحرف التوصيل (ترمينال) صدئة\n• موتور الاستارت معطل\n• الشمعات محتاجة تغيير\n• الدينامو مش بيشحن", diagnosis_en:"Electrical, starter or battery issue.\n\n🔧 Common causes:\n• Dead or dying battery\n• Corroded battery terminals\n• Faulty starter motor\n• Worn spark plugs\n• Alternator not charging", cost_ar:"تكلفة متوقعة: ٣٠٠ – ٢٥٠٠ جنيه", cost_en:"Estimated cost: 300 – 2,500 EGP" },
   },
+  // ── GLASS ────────────────────────────────────────────────────────────────
   {
-    keywords_ar: ["زجاج","شرخ","كسر","ونيت","الزجاج الأمامي","الشباك مكسور","تشقق الزجاج","ونيت متشقق","جانبي مكسور"],
-    keywords_en: ["glass","windscreen","windshield","crack","chip","broken window","cracked windscreen","window broken","shattered","stone chip"],
-    result: { category:"glass_repair", urgency:"caution", diagnosis_ar:"شرخ أو كسر في الزجاج. الشرخ الصغير ممكن يتصلح. الكبير أو المكسور يحتاج تغيير.", diagnosis_en:"Windscreen crack or break. Small chips may be repairable. Large cracks require full replacement.", cost_ar:"تكلفة متوقعة: ٣٠٠ – ٤٠٠٠ جنيه", cost_en:"Estimated cost: 300 – 4,000 EGP" },
+    keywords_ar: ["زجاج","شرخ","كسر","ونيت","الزجاج الأمامي","الشباك مكسور","تشقق الزجاج","ونيت متشقق","جانبي مكسور","الونيت فيه شرخ","الزجاج اتكسر","فيه ضربة في الزجاج","شقوق في الونيت","تشقق الزجاج الخلفي"],
+    keywords_en: ["glass","windscreen","windshield","crack","chip","broken window","cracked windscreen","window broken","shattered","stone chip","windshield crack","chipped glass","broken windscreen","side window broken","rear window","glass crack","stone damage"],
+    result: { category:"exterior", urgency:"caution", diagnosis_ar:"شرخ أو كسر في الزجاج.\n\n🔧 الحل حسب الحالة:\n• شرخ صغير / نقطة → إصلاح بالراتنج (أرخص وأسرع)\n• شرخ كبير يمتد → تغيير الزجاج كامل\n• زجاج جانبي → تغيير فوري", diagnosis_en:"Windscreen crack or break detected.\n\n🔧 Solution depends on damage:\n• Small chip / star crack → resin repair (cheaper & faster)\n• Long crack spreading → full windscreen replacement\n• Side window → immediate replacement", cost_ar:"تكلفة متوقعة: ٣٠٠ – ٥٠٠٠ جنيه", cost_en:"Estimated cost: 300 – 5,000 EGP" },
   },
+  // ── OIL ──────────────────────────────────────────────────────────────────
   {
-    keywords_ar: ["زيت","تغيير زيت","تسريب زيت","زيت المحرك","فلتر","الزيت داكن","نقص الزيت","لمبة الزيت مضيئة"],
-    keywords_en: ["oil","oil change","oil leak","engine oil","filter","low oil","dark oil","oil pressure","oil light","service due"],
-    result: { category:"mechanical", urgency:"caution", diagnosis_ar:"محتاج تغيير زيت أو فيه تسريب. الزيت المتسخ أو المنخفض يتلف المحرك على المدى البعيد.", diagnosis_en:"Needs an oil change or there's a leak. Dirty or low oil causes long-term engine damage.", cost_ar:"تكلفة متوقعة: ٣٠٠ – ٨٠٠ جنيه", cost_en:"Estimated cost: 300 – 800 EGP" },
+    keywords_ar: ["زيت","تغيير زيت","تسريب زيت","زيت المحرك","فلتر","الزيت داكن","نقص الزيت","لمبة الزيت مضيئة","الزيت بيخلص","مستوى الزيت واطي","فيه زيت تحت السيارة","بقع زيت","الموتور بياكل زيت","بيستهلك زيت","زيت بيخرج"],
+    keywords_en: ["oil","oil change","oil leak","engine oil","filter","low oil","dark oil","oil pressure","oil light","service due","oil puddle","dripping oil","burning oil","oil consumption","black smoke","oil level low","oil warning","smoking engine","service overdue"],
+    result: { category:"mechanical", urgency:"caution", diagnosis_ar:"مشكلة في الزيت أو محتاج صيانة.\n\n🔧 الأسباب الشائعة:\n• الزيت محتاج تغيير (داكن أو منتهية مدته)\n• تسريب من الجوانة أو الصلب\n• المحرك بياكل زيت (رينجات أو صمامات)\n• لمبة الزيت → أوقف فوراً لو ضغط الزيت قليل", diagnosis_en:"Oil issue or service needed.\n\n🔧 Common causes:\n• Oil due for change (dark or old)\n• Leak from gasket or sump plug\n• Engine burning oil (rings or valve seals)\n• Oil light on → stop immediately if low pressure", cost_ar:"تكلفة متوقعة: ٣٠٠ – ٢٠٠٠ جنيه", cost_en:"Estimated cost: 300 – 2,000 EGP" },
   },
+  // ── BODY / PAINT ─────────────────────────────────────────────────────────
   {
-    keywords_ar: ["خدش","دهان","بوية","تغليف","هيكل","كبوت","صدمة","سمكرة","مهشوم","مكسر","حادثة","بامبر","تقشر الدهان"],
-    keywords_en: ["scratch","dent","paint","body","bumper","respray","wrap","bodywork","panel","collision","crash","fender","dented","peeling paint"],
-    result: { category:"paint_wrap", urgency:"safe", diagnosis_ar:"ضرر في هيكل السيارة أو الطلاء. ممكن خدش سطحي أو سمكرة أو دهان كامل.", diagnosis_en:"Body or paint damage. Could be a surface scratch, panel beating, or full repaint.", cost_ar:"تكلفة متوقعة: ٢٠٠ – ٢٠٠٠٠ جنيه", cost_en:"Estimated cost: 200 – 20,000 EGP" },
+    keywords_ar: ["خدش","دهان","بوية","تغليف","هيكل","كبوت","صدمة","سمكرة","مهشوم","مكسر","حادثة","بامبر","تقشر الدهان","التلاقي","دهان شايط","حاجة اصطدمت","خبطة","خط في الهيكل","بوية منقورة"],
+    keywords_en: ["scratch","dent","paint","body","bumper","respray","wrap","bodywork","panel","collision","crash","fender","dented","peeling paint","scraped","accident","side swipe","hit","stone chip paint","paint damage","rust","oxidized paint","faded paint","touch up","body repair"],
+    result: { category:"wrapping", urgency:"safe", diagnosis_ar:"ضرر في الهيكل أو الطلاء.\n\n🔧 الحل حسب الضرر:\n• خدش سطحي → بوليش أو تلميع\n• خدش وصل للبريمر → بخاخ أو تاتش أب\n• سمكرة (انبعاج) → ورشة سمكرة\n• دهان كامل → ورشة دهانات متخصصة", diagnosis_en:"Body or paint damage detected.\n\n🔧 Solution by damage level:\n• Surface scratch → polish or compound\n• Scratch through to primer → touch-up or spray\n• Dent → panel beating workshop\n• Full respray → specialist paint shop", cost_ar:"تكلفة متوقعة: ٢٠٠ – ٢٠٠٠٠ جنيه", cost_en:"Estimated cost: 200 – 20,000 EGP" },
   },
+  // ── WARNING LIGHT / DIAGNOSTICS ──────────────────────────────────────────
   {
-    keywords_ar: ["لمبة","ضوء أحمر","فحص","كود خطأ","دياجنوستيك","check engine","ضوء تحذير","أيقونة على الداشبورد","لمبة مضاءة","رموز خطأ"],
-    keywords_en: ["check engine","warning light","fault code","obd","scan","diagnostic","dashboard light","engine light","error code","malfunction","indicator","service light","ecu"],
-    result: { category:"diagnostics", urgency:"caution", diagnosis_ar:"ضوء تحذير مضيء — محتاج فحص كمبيوتر لقراءة كود الخطأ.", diagnosis_en:"Warning light on — needs a computer diagnostic scan to read the fault code.", cost_ar:"تكلفة متوقعة: ٢٠٠ – ٥٠٠ جنيه للفحص", cost_en:"Estimated cost: 200 – 500 EGP for scan" },
+    keywords_ar: ["لمبة","ضوء أحمر","فحص","كود خطأ","دياجنوستيك","check engine","ضوء تحذير","أيقونة على الداشبورد","لمبة مضاءة","رموز خطأ","لمبة المحرك وقدت","لمبة صفراء","الداشبورد فيه لمبة","OBD","فحص كمبيوتر","أيقونة محرك","رمز خطأ","ضوء إشارة","أيقونة على شاشة السيارة"],
+    keywords_en: ["check engine","warning light","fault code","obd","scan","diagnostic","dashboard light","engine light","error code","malfunction","indicator","service light","ecu","cel","mil","warning lamp","yellow light","orange light","engine warning","abs light","airbag light","service required","fault warning","obd2","car showing error"],
+    result: { category:"diagnostics", urgency:"caution", diagnosis_ar:"ضوء تحذير مضيء — محتاج فحص كمبيوتر لقراءة الكود.\n\n🔧 معلومات مهمة:\n• اللمبة الصفراء → تحتاج فحص قريباً\n• اللمبة الحمراء → أوقف فوراً\n• OBD2 سكانر بيقرأ الكود في دقيقتين\n• الكود بيوجهك للمشكلة بالضبط", diagnosis_en:"Warning light on — needs a computer diagnostic scan.\n\n🔧 Important info:\n• Yellow / amber light → get checked soon\n• Red light → stop immediately\n• OBD2 scanner reads the code in 2 minutes\n• The code pinpoints the exact fault", cost_ar:"تكلفة متوقعة: ٢٠٠ – ٥٠٠ جنيه للفحص", cost_en:"Estimated cost: 200 – 500 EGP for scan" },
   },
+  // ── GEARBOX / TRANSMISSION ───────────────────────────────────────────────
   {
-    keywords_ar: ["ناقل حركة","فيتيس","تعشيق","صندوق سرعات","مش بيدخل فيتيس","الجير تقيل","كلاتش بالي","صوت في الجير","الكلاتش ضعيف"],
-    keywords_en: ["gearbox","transmission","gear","clutch","won't shift","slipping gear","hard to shift","grinding gear","clutch slip","gear noise","gear stuck"],
-    result: { category:"mechanical", urgency:"caution", diagnosis_ar:"مشكلة في ناقل الحركة أو الكلاتش. لو السيارة مش بتتحرك — لا تكمل القيادة.", diagnosis_en:"Gearbox or clutch issue. If the car won't move — do not continue driving.", cost_ar:"تكلفة متوقعة: ١٠٠٠ – ٨٠٠٠ جنيه", cost_en:"Estimated cost: 1,000 – 8,000 EGP" },
+    keywords_ar: ["ناقل حركة","فيتيس","تعشيق","صندوق سرعات","مش بيدخل فيتيس","الجير تقيل","كلاتش بالي","صوت في الجير","الكلاتش ضعيف","الجير بيطق","دبرياج","مش بيدخل في فيتيس","الكلاتش صعب","صوت عند تغيير الفيتيس","الفيتيس بتنزل لوحدها","السيارة مش بتمشي","الجير أوتوماتيك مش شغال","الجير الأوتو بيتأخر"],
+    keywords_en: ["gearbox","transmission","gear","clutch","won't shift","slipping gear","hard to shift","grinding gear","clutch slip","gear noise","gear stuck","auto transmission","automatic jerking","gear slip","won't go into gear","transmission fluid","gearbox noise","clutch judder","clutch pedal","gear crunch","auto hesitation","gear hunting","slipping clutch"],
+    result: { category:"mechanical", urgency:"caution", diagnosis_ar:"مشكلة في ناقل الحركة أو الكلاتش — يحتاج ورشة متخصصة.\n\n🔧 الأسباب الشائعة:\n• الكلاتش بالي (يدوي)\n• زيت الجيربوكس منخفض أو قديم\n• صمام ناقل الحركة الأوتو\n• سلك الفيتيس محتاج ضبط", diagnosis_en:"Gearbox or clutch issue — needs a specialist.\n\n🔧 Common causes:\n• Worn clutch (manual)\n• Low or old gearbox fluid\n• Automatic transmission valve body\n• Gear linkage needs adjustment", cost_ar:"تكلفة متوقعة: ١٠٠٠ – ١٠٠٠٠ جنيه", cost_en:"Estimated cost: 1,000 – 10,000 EGP" },
   },
+  // ── SUSPENSION / VIBRATION ───────────────────────────────────────────────
   {
-    keywords_ar: ["تعليق","هزة","اهتزاز","صدمات","بليات","العجلة بترتجف","اهتزاز عند السرعة","المقود بيهز"],
-    keywords_en: ["suspension","vibration","shake","shaking","bumpy","rough ride","shock absorber","strut","spring","steering wheel shake","vibrates at speed","bounce"],
-    result: { category:"mechanical", urgency:"caution", diagnosis_ar:"مشكلة في التعليق أو الصدمات. الاهتزاز عند السرعة ممكن يكون من موازنة العجلات.", diagnosis_en:"Suspension or shock absorber issue. Vibration at speed may be wheel balancing.", cost_ar:"تكلفة متوقعة: ٥٠٠ – ٣٠٠٠ جنيه", cost_en:"Estimated cost: 500 – 3,000 EGP" },
+    keywords_ar: ["تعليق","هزة","اهتزاز","صدمات","بليات","العجلة بترتجف","اهتزاز عند السرعة","المقود بيهز","صوت في الملاعب","صوت عند الكوم","دبدبة","السيارة بتقفز","صوت عند التحويل","صوت من تحت","السيارة بتميل على جنب","حاسس بهزة في المقود","الطريق وعر","صوت زي النقر من تحت","الصدمات منتهية"],
+    keywords_en: ["suspension","vibration","shake","shaking","bumpy","rough ride","shock absorber","strut","spring","steering wheel shake","vibrates at speed","bounce","clunk over bumps","noise over bumps","knocking suspension","suspension noise","ball joint","tie rod","control arm","banging from below","rattling underneath","car bounces","handling issue","body roll","steering wander","loose steering"],
+    result: { category:"mechanical", urgency:"caution", diagnosis_ar:"مشكلة في التعليق أو الصدمات.\n\n🔧 الأسباب الشائعة حسب العرض:\n• هزة عند السرعة → موازنة أو ضبط زوايا\n• صوت عند الكوم → بليات أو روبر مطاط\n• قلقلة من تحت → ستراب أو كنترول آرم\n• الصدمات منتهية → استبدال فوري", diagnosis_en:"Suspension or shock absorber issue.\n\n🔧 Common causes by symptom:\n• Vibration at speed → wheel balance or alignment\n• Clunk over bumps → ball joints or bushes\n• Rattle from below → strut mount or control arm\n• Worn shocks → needs replacement", cost_ar:"تكلفة متوقعة: ٥٠٠ – ٥٠٠٠ جنيه", cost_en:"Estimated cost: 500 – 5,000 EGP" },
+  },
+  // ── EXHAUST / PERFORMANCE ────────────────────────────────────────────────
+  {
+    keywords_ar: ["شكمان","عادم","صوت عالي من الخلف","دخان أسود","دخان أزرق","فقدان قوة","السيارة ضعيفة","مش بتعدي","استهلاك بنزين كتير","البنزين بيخلص بسرعة","رائحة بنزين","رائحة مشوي","صوت العادم غلط","الموتور مش قوي","تسريب عادم"],
+    keywords_en: ["exhaust","muffler","loud exhaust","black smoke","blue smoke","white smoke","loss of power","sluggish","slow acceleration","poor performance","fuel consumption","bad fuel economy","petrol smell","burning smell","rich mixture","cat converter","lambda","o2 sensor","exhaust leak","blowing exhaust","rotten egg smell","exhaust smoke"],
+    result: { category:"performance", urgency:"caution", diagnosis_ar:"مشكلة في العادم أو أداء المحرك.\n\n🔧 الأسباب حسب الأعراض:\n• دخان أسود → خلطة دهنية أو نوزل\n• دخان أزرق → المحرك بياكل زيت\n• دخان أبيض → تسريب في سائل التبريد\n• صوت عالي → شكمان مهرب أو مكسور\n• قوة ضعيفة → سنسور O2 أو كاتالتيك", diagnosis_en:"Exhaust or engine performance issue.\n\n🔧 Causes by symptom:\n• Black smoke → rich mixture or injectors\n• Blue smoke → engine burning oil\n• White smoke → coolant leak into combustion\n• Loud noise → exhaust leak or blowing\n• Loss of power → O2 sensor or catalytic converter", cost_ar:"تكلفة متوقعة: ٤٠٠ – ٥٠٠٠ جنيه", cost_en:"Estimated cost: 400 – 5,000 EGP" },
+  },
+  // ── INTERIOR / ACCESSORIES ───────────────────────────────────────────────
+  {
+    keywords_ar: ["شاشة","سبيكرات","صوت","شاشة السيارة","شاشة مش شغالة","راديو","بلوتوث","USB","إضاءة داخلية","مقاعد","تبديل جلد","إكسسوارات","شاشة أندرويد","كاميرا خلفية","حساسات ركن","LED"],
+    keywords_en: ["screen","speakers","audio","head unit","infotainment","bluetooth","usb","interior","seats","leather","accessories","android screen","reverse camera","parking sensors","ambient lights","stereo","radio","car stereo","entertainment system"],
+    result: { category:"interior", urgency:"safe", diagnosis_ar:"مشكلة في الكماليات أو الصوتيات الداخلية.\n\n🔧 يحتاج ورشة كماليات أو إلكترونيات سيارات متخصصة في:\n• شاشات وأنظمة صوت\n• كاميرات وحساسات الركن\n• إضاءة وإكسسوارات داخلية", diagnosis_en:"Interior accessories or audio system issue.\n\n🔧 Needs a specialist car accessories or auto electronics workshop for:\n• Screens and audio systems\n• Cameras and parking sensors\n• Lighting and interior accessories", cost_ar:"تكلفة متوقعة: ٢٠٠ – ٥٠٠٠ جنيه", cost_en:"Estimated cost: 200 – 5,000 EGP" },
+  },
+  // ── DETAILING / WASH ─────────────────────────────────────────────────────
+  {
+    keywords_ar: ["غسيل","تلميع","بوليش","سيراميك","تفصيل","تظليل","PPF","حماية طلاء","واكس","تنظيف","شمع","غسيل بالبخار","إزالة بقع","كشافات مصفرة"],
+    keywords_en: ["wash","polish","wax","ceramic","detailing","tinting","ppf","paint protection","steam clean","car wash","buff","compound","headlight restoration","oxidation","tar removal","iron removal","clay bar","coating"],
+    result: { category:"car_detailing", urgency:"safe", diagnosis_ar:"خدمات العناية والتجميل.\n\n🔧 اختار الخدمة اللي تناسبك:\n• غسيل بسيط → أي غسيل سيارات\n• بوليش وتلميع → ورشة ديتيلينج\n• سيراميك كوتينج → متخصص معتمد\n• PPF → حماية الطلاء من الخدوش", diagnosis_en:"Car care and detailing services.\n\n🔧 Choose what you need:\n• Basic wash → any car wash\n• Polish & buff → detailing workshop\n• Ceramic coating → certified applicator\n• PPF → paint protection film specialist", cost_ar:"تكلفة متوقعة: ١٠٠ – ١٠٠٠٠ جنيه", cost_en:"Estimated cost: 100 – 10,000 EGP" },
   },
 ];
 
@@ -422,6 +467,32 @@ function WarshaLogo({ size = 38 }: { size?: number }) {
   );
 }
 
+// ─── Chat message types ───────────────────────────────────────────────────────
+type MsgRole = "ai" | "user";
+type ChatMsg = {
+  id: string;
+  role: MsgRole;
+  text: string;
+  // optional structured result attached to AI message
+  result?: { match: {result:DiagResult;confidence:"high"|"medium"|"low"}; matchedCat: (typeof CATEGORIES)[number] | null };
+};
+// History entry for Gemini API (role must be "user" | "model")
+type GeminiMsg = { role: "user" | "model"; text: string };
+
+function createChatId(prefix: string) {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+function createGreeting(lang: Lang, id = "greeting"): ChatMsg {
+  return {
+    id,
+    role: "ai",
+    text: lang === "ar"
+      ? "أهلاً! أنا مساعد وَرْشة 🔧\n\nاكتب مشكلة سيارتك بكلامك العادي — سواء صوت غريب، مشكلة في الماشي، دخان، لمبة على الداشبورد، أو أي حاجة حاسس بيها.\n\nهقدر أساعدك تتعرف على السبب المحتمل."
+      : "Hey! I'm Warsha's AI assistant 🔧\n\nTell me about your car problem in your own words — a strange sound, something feels off, a warning light, smoke, anything you've noticed.\n\nI'll help you figure out what it might be.",
+  };
+}
+
 // ─── Main component ─────────────────────────────────────────────────────────
 function DiagnoseInner() {
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
@@ -431,23 +502,15 @@ function DiagnoseInner() {
 
   const [mainTab, setMainTab] = useState<"diagnose"|"parts">("diagnose");
 
-  // diagnose
-  const [tab,      setTab]      = useState<"text"|"voice"|"photo">("text");
-  const [input,    setInput]    = useState("");
-  const [match,    setMatch]    = useState<{result:DiagResult;confidence:"high"|"medium"|"low"}|null>(null);
-  const [searched, setSearched] = useState(false);
-
-  // voice
-  const [listening,      setListening]      = useState(false);
-  const [transcript,     setTranscript]     = useState("");
-  const [voiceSupported, setVoiceSupported] = useState(false);
-  const recognitionRef = useRef<any>(null);
-
-  // photo
-  const [photoFile,     setPhotoFile]     = useState<File|null>(null);
-  const [photoPreview,  setPhotoPreview]  = useState<string|null>(null);
-  const [photoDragging, setPhotoDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // ── Chat state ──
+  const [messages, setMessages]         = useState<ChatMsg[]>([]);
+  const [chatInput, setChatInput]       = useState(() => searchParams.get("q") ?? "");
+  const [isTyping,  setIsTyping]        = useState(false);
+  const [turnCount, setTurnCount]       = useState(0);
+  const [lastUserText, setLastUserText] = useState("");
+  const [geminiHistory, setGeminiHistory] = useState<GeminiMsg[]>([]); // full history for API
+  const chatEndRef = React.useRef<HTMLDivElement>(null);
+  const displayedMessages = messages.length > 0 ? messages : [createGreeting(lang)];
 
   // parts
   const [partSearch,    setPartSearch]    = useState("");
@@ -471,35 +534,98 @@ function DiagnoseInner() {
   const accentMuted = isDark ? "rgba(110,127,119,.13)" : "rgba(33,78,79,.08)";
   const accentBorder= isDark ? "rgba(110,127,119,.3)"  : "rgba(33,78,79,.2)";
 
+  // Scroll to bottom on new messages
   useEffect(() => {
-    const q = searchParams.get("q");
-    if (q) { setInput(q); setTab("text"); }
-    setVoiceSupported(!!(typeof window !== "undefined" && ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)));
-  }, [searchParams]);
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isTyping]);
 
-  function handleDiagnose(text?: string) {
-    const q = (text ?? input).trim();
-    if (!q) return;
-    setMatch(diagnoseScored(q, lang));
-    setSearched(true);
+  function addAiMessage(text: string, result?: ChatMsg["result"]) {
+    const id = createChatId("ai");
+    setMessages((prev: ChatMsg[]) => [...prev, { id, role:"ai", text, result }]);
   }
-  function startListening() {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) return;
-    const rec = new SR();
-    recognitionRef.current = rec;
-    rec.lang = lang === "ar" ? "ar-EG" : "en-US";
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.onstart  = () => setListening(true);
-    rec.onresult = (e:any) => { const t = Array.from(e.results as any[]).map((r:any) => r[0].transcript).join(""); setTranscript(t); };
-    rec.onend    = () => setListening(false);
-    rec.onerror  = () => setListening(false);
-    rec.start();
+
+  async function handleSend(overrideText?: string) {
+    const raw = (overrideText ?? chatInput).trim();
+    if (!raw || isTyping) return;
+
+    // Add user bubble immediately
+    const userId = createChatId("user");
+    setMessages((prev: ChatMsg[]) => [
+      ...(prev.length > 0 ? prev : [createGreeting(lang)]),
+      { id: userId, role: "user", text: raw },
+    ]);
+    setChatInput("");
+
+    const accumulated = lastUserText ? `${lastUserText} ${raw}` : raw;
+    setLastUserText(accumulated);
+    const newTurn = turnCount + 1;
+    setTurnCount(newTurn);
+    setIsTyping(true);
+
+    // Build new history including this user message
+    const newHistory: GeminiMsg[] = [...geminiHistory, { role: "user", text: raw }];
+
+    try {
+      const res = await fetch("/api/diagnose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: newHistory, lang }),
+      });
+
+      const data = await res.json() as { text?: string; error?: string };
+
+      if (!res.ok || !data.text) throw new Error(data.error ?? "empty");
+
+      const aiText = data.text.trim();
+
+      // Update Gemini history with both user msg and AI reply
+      const updatedHistory: GeminiMsg[] = [...newHistory, { role: "model", text: aiText }];
+      setGeminiHistory(updatedHistory);
+
+      setIsTyping(false);
+
+      // Also try keyword scorer — if high confidence, attach structured card
+      const diagnosis = diagnoseScored(accumulated, lang);
+      if (diagnosis && diagnosis.confidence === "high" && newTurn >= 1) {
+        const matchedCat = CATEGORIES.find(c => c.id === diagnosis.result.category) ?? null;
+        addAiMessage(aiText, { match: diagnosis, matchedCat });
+      } else {
+        addAiMessage(aiText);
+      }
+    } catch {
+      setIsTyping(false);
+      // Fallback to keyword scorer if API fails
+      const diagnosis = diagnoseScored(accumulated, lang);
+      if (diagnosis) {
+        const matchedCat = CATEGORIES.find(c => c.id === diagnosis.result.category) ?? null;
+        const fallback = lang === "ar"
+          ? "تعذّر الاتصال بالذكاء الاصطناعي — إليك أقرب نتيجة بناءً على وصفك 👇"
+          : "Couldn't reach AI — here's the closest match based on your description 👇";
+        addAiMessage(fallback, { match: diagnosis, matchedCat });
+      } else {
+        addAiMessage(lang === "ar"
+          ? "حصلت مشكلة في الاتصال. تأكد من الإنترنت وجرب تاني."
+          : "Connection error. Please check your internet and try again.");
+      }
+    }
   }
-  function stopListening() { recognitionRef.current?.stop(); setListening(false); }
-  function diagnoseFromVoice() { if (!transcript.trim()) return; setInput(transcript); setMatch(diagnoseScored(transcript, lang)); setSearched(true); }
-  function handlePhotoFile(file:File) { setPhotoFile(file); setPhotoPreview(URL.createObjectURL(file)); }
+
+  function resetChat() {
+    setTurnCount(0);
+    setLastUserText("");
+    setChatInput("");
+    setGeminiHistory([]);
+    setMessages([{
+      ...createGreeting(lang, createChatId("greeting")),
+      text: lang === "ar"
+        ? "أهلاً مجدداً! 👋 اكتب مشكلة سيارتك وأنا هساعدك."
+        : "Hey again! 👋 Describe your car problem and I'll help you out.",
+    }]);
+  }
+
+  const suggestions = lang === "ar"
+    ? ["التكييف مش بيبرد","المحرك بيسخن","صوت طقطقة في المحرك","البطارية ماتت","شرخ في الزجاج","لمبة تحذير على الداشبورد","صوت في الفرامل","هزة في السيارة","صوت في الجير","فقدان قوة"]
+    : ["AC not cooling","Engine overheating","Engine knocking","Battery dead","Cracked windscreen","Check engine light on","Brake noise","Car vibrating","Gear noise","Loss of power"];
 
   const modelsForBrand = CAR_MODELS.filter(c => c.brand === selectedBrand);
   const selectedCarModel = CAR_MODELS.find(c => c.brand === selectedBrand && c.model === selectedModel) ?? null;
@@ -519,14 +645,7 @@ function DiagnoseInner() {
     setPartsSearched(true);
   }
 
-  const suggestions = lang === "ar"
-    ? ["التكييف مش بيبرد","المحرك بيسخن","صوت طقطقة في المحرك","البطارية ماتت","شرخ في الزجاج","لمبة تحذير على الداشبورد","محتاج تغيير زيت","إطار واطي","صوت في الجير","الفرامل بتطق","هزة في السيارة"]
-    : ["AC not cooling","Engine overheating","Engine knocking sounds","Battery dead","Cracked windscreen","Check engine light on","Need oil change","Flat tyre","Gear noise","Brake grinding","Car vibrating"];
-
   if (!mounted) return null;
-
-  const matchedCat   = match ? (CATEGORIES.find((c:{id:string}) => c.id === match.result.category) ?? null) : null;
-  const matchedShops = match ? SHOPS.filter(s => s.category === match.result.category).slice(0,3) : [];
 
   const selectStyle: React.CSSProperties = {
     padding:"10px 14px", borderRadius:10, border:`1.5px solid ${border}`,
@@ -542,29 +661,113 @@ function DiagnoseInner() {
     boxSizing:"border-box",
   };
 
+  // ── Render a diagnosis result card ──
+  function DiagResultCard({ match, matchedCat }: { match: {result:DiagResult;confidence:"high"|"medium"|"low"}; matchedCat: (typeof CATEGORIES)[number] | null }) {
+    const matchedShops = SHOPS.filter(s => s.category === match.result.category).slice(0,3);
+    const u = URGENCY[match.result.urgency];
+    return (
+      <div style={{ display:"flex", flexDirection:"column", gap:10, marginTop:8 }}>
+        {/* Main card */}
+        <div style={{ background: isDark ? "#0F1A1B" : "#F8F4EE", border:`1px solid ${border}`, borderRadius:14, overflow:"hidden" }}>
+          {matchedCat && (
+            <div style={{ padding:"12px 16px", background:`${matchedCat.accent}12`, borderBottom:`1px solid ${matchedCat.accent}20`, display:"flex", alignItems:"center", gap:10 }}>
+              <div style={{ width:36, height:36, borderRadius:10, background:`${matchedCat.accent}18`, border:`1px solid ${matchedCat.accent}30`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, flexShrink:0 }}>{matchedCat.icon}</div>
+              <div style={{ flex:1 }}>
+                <p style={{ fontSize:10, color:textTer, margin:"0 0 1px", textTransform:"uppercase", letterSpacing:".07em" }}>{lang === "ar" ? "التخصص المطلوب" : "Specialist needed"}</p>
+                <p style={{ fontSize:14, fontWeight:700, color:matchedCat.accent, margin:0 }}>{lang === "ar" ? matchedCat.ar : matchedCat.en}</p>
+              </div>
+              <span style={{ fontSize:10, fontWeight:700, padding:"2px 9px", borderRadius:99, background:accentMuted, color:accent, border:`1px solid ${accentBorder}`, flexShrink:0 }}>
+                {lang === "ar" ? CONFIDENCE[match.confidence].ar : CONFIDENCE[match.confidence].en}
+              </span>
+            </div>
+          )}
+          <div style={{ padding:"14px 16px" }}>
+            {/* Urgency badge */}
+            <div style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"5px 12px", borderRadius:99, marginBottom:12, background:`${u.color}12`, border:`1px solid ${u.color}25` }}>
+              <span style={{ fontSize:14 }}>{u.icon}</span>
+              <span style={{ fontSize:12, fontWeight:700, color:u.color }}>{lang === "ar" ? u.ar : u.en}</span>
+            </div>
+            {/* Diagnosis text */}
+            <p style={{ fontSize:13, color:textPri, lineHeight:1.85, margin:"0 0 14px", whiteSpace:"pre-line" }}>
+              {lang === "ar" ? match.result.diagnosis_ar : match.result.diagnosis_en}
+            </p>
+            {/* Cost */}
+            <div style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px", borderRadius:11, background: isDark ? "rgba(234,236,233,.04)" : "#EEE9DF", border:`1px solid ${border}` }}>
+              <span style={{ fontSize:18 }}>💰</span>
+              <div>
+                <p style={{ fontSize:10, color:textTer, margin:"0 0 2px" }}>
+                  {lang === "ar" ? "متوسط تكلفة الإصلاح — السوق المصري ٢٠٢٤–٢٠٢٥" : "Est. repair cost — Egyptian market 2024–2025"}
+                </p>
+                <p style={{ fontSize:14, fontWeight:800, color:textPri, margin:0 }}>
+                  {lang === "ar" ? match.result.cost_ar : match.result.cost_en}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Workshops */}
+        {matchedShops.length > 0 && matchedCat && (
+          <div>
+            <p style={{ fontSize:11, color:textTer, margin:"0 0 8px", textTransform:"uppercase", letterSpacing:".06em" }}>
+              {lang === "ar" ? "ورش متخصصة قريبة" : "Nearby specialist workshops"}
+            </p>
+            <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
+              {matchedShops.map(shop => (
+                <Link key={shop.id} href={`/shop/${shop.id}`} style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 14px", borderRadius:12, background:surface, border:`1px solid ${border}`, textDecoration:"none" }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = accentBorder; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; }}
+                >
+                  <div style={{ width:36, height:36, borderRadius:9, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:17, flexShrink:0 }}>{matchedCat.icon}</div>
+                  <div style={{ flex:1, minWidth:0 }}>
+                    <div style={{ fontSize:13, fontWeight:700, color:textPri }}>{shop.name}</div>
+                    <div style={{ fontSize:11, color:textTer }}>📍 {shop.area[lang]}</div>
+                  </div>
+                  <div style={{ flexShrink:0, textAlign:"center" }}>
+                    <div style={{ fontSize:12, fontWeight:700, color:accent }}>★ {shop.rating}</div>
+                    <span style={{ fontSize:10, color:textTer }}>{lang === "ar" ? "عرض" : "View"}</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+            <Link href={`/workshops?cat=${match.result.category}`} style={{ display:"inline-flex", alignItems:"center", gap:4, marginTop:8, fontSize:12, color:accent, textDecoration:"none", fontWeight:600 }}>
+              {lang === "ar" ? "كل الورش المتخصصة ←" : "All specialist workshops →"}
+            </Link>
+          </div>
+        )}
+
+        {/* Disclaimer */}
+        <p style={{ fontSize:10, color:textTer, margin:0, lineHeight:1.6 }}>
+          {lang === "ar"
+            ? "⚠️ هذا تشخيص تقريبي بناءً على الوصف فقط — استشر متخصص قبل أي إصلاح. الأسعار متوسطات السوق وقد تختلف."
+            : "⚠️ This is an approximate diagnosis based on your description only — consult a specialist before any repair. Prices are market averages and may vary."}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div dir={dir} style={{ minHeight:"100vh", background:bg, color:textPri, fontFamily:"-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
       <Navbar lang={lang} theme={theme} onToggleLang={toggleLang} onToggleTheme={toggleTheme} />
 
       {/* ── Header ── */}
-      <section style={{ padding:"28px 20px 0", background:bgSec, borderBottom:`1px solid ${border}` }}>
+      <section style={{ padding:"22px 20px 0", background:bgSec, borderBottom:`1px solid ${border}` }}>
         <div style={{ maxWidth:760, margin:"0 auto" }}>
-          <Link href="/" style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:12, color:textTer, textDecoration:"none", marginBottom:14 }}
+          <Link href="/" style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:12, color:textTer, textDecoration:"none", marginBottom:12 }}
             onMouseEnter={e => (e.currentTarget.style.color = accent)}
             onMouseLeave={e => (e.currentTarget.style.color = textTer)}
           >
             {dir === "rtl" ? "→" : "←"} {lang === "ar" ? "الرئيسية" : "Home"}
           </Link>
-          <div style={{ display:"flex", alignItems:"center", gap:14, marginBottom:20 }}>
-            {/* Logo — SVG inline, no external file dependency */}
-            <div style={{ width:52, height:52, borderRadius:16, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, overflow:"hidden" }}>
-              <WarshaLogo size={42} />
+          <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:18 }}>
+            <div style={{ width:48, height:48, borderRadius:14, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, overflow:"hidden" }}>
+              <WarshaLogo size={38} />
             </div>
             <div>
-              <h1 style={{ fontSize:21, fontWeight:900, color:textPri, margin:0, letterSpacing:"-0.02em" }}>
+              <h1 style={{ fontSize:19, fontWeight:900, color:textPri, margin:0, letterSpacing:"-0.02em" }}>
                 {lang === "ar" ? "مساعد وَرْشة الذكي" : "Warsha Smart Assistant"}
               </h1>
-              <p style={{ fontSize:13, color:textTer, margin:"3px 0 0" }}>
+              <p style={{ fontSize:12, color:textTer, margin:"2px 0 0" }}>
                 {lang === "ar" ? "تشخيص مشاكل السيارة وأسعار قطع الغيار" : "Car problem diagnosis & spare parts prices"}
               </p>
             </div>
@@ -572,11 +775,11 @@ function DiagnoseInner() {
           {/* Main tabs */}
           <div style={{ display:"flex", gap:0 }}>
             {([
-              { key:"diagnose", ar:"🔍 تشخيص المشكلة",    en:"🔍 Diagnose Problem" },
+              { key:"diagnose", ar:"💬 تشخيص المشكلة",    en:"💬 Diagnose Problem" },
               { key:"parts",    ar:"🔧 أسعار قطع الغيار", en:"🔧 Car Parts Prices" },
             ] as const).map(({ key, ar, en }) => (
               <button key={key} onClick={() => setMainTab(key)} style={{
-                padding:"13px 20px", fontSize:13, fontWeight:700, fontFamily:"inherit",
+                padding:"12px 20px", fontSize:13, fontWeight:700, fontFamily:"inherit",
                 background:"transparent", border:"none", cursor:"pointer",
                 color: mainTab === key ? accent : textTer,
                 borderBottom: mainTab === key ? `2px solid ${accent}` : "2px solid transparent",
@@ -589,236 +792,133 @@ function DiagnoseInner() {
         </div>
       </section>
 
-      {/* ─────────────────── DIAGNOSE TAB ─────────────────── */}
+      {/* ─────────────────── DIAGNOSE TAB — CHAT UI ─────────────────── */}
       {mainTab === "diagnose" && (
-        <section style={{ padding:"24px 20px" }}>
-          <div style={{ maxWidth:760, margin:"0 auto" }}>
-            {/* Sub tabs */}
-            <div style={{ display:"flex", gap:8, marginBottom:18 }}>
-              {([
-                { key:"text",  ar:"✍️ نص",   en:"✍️ Text"  },
-                { key:"voice", ar:"🎙️ صوت",  en:"🎙️ Voice" },
-                { key:"photo", ar:"📷 صورة", en:"📷 Photo" },
-              ] as const).map(({ key, ar, en }) => (
-                <button key={key} onClick={() => { setTab(key); setSearched(false); setMatch(null); }} style={{
-                  padding:"9px 18px", borderRadius:99, fontSize:13, fontWeight:700, fontFamily:"inherit",
-                  background: tab === key ? accent : surface,
-                  color: tab === key ? "#fff" : textSec,
-                  border:`1px solid ${tab === key ? accent : border}`,
-                  cursor:"pointer", transition:"all .15s",
-                }}>
-                  {lang === "ar" ? ar : en}
-                </button>
-              ))}
-            </div>
+        <section style={{ padding:"0 20px 24px" }}>
+          <div style={{ maxWidth:760, margin:"0 auto", display:"flex", flexDirection:"column", minHeight:"calc(100vh - 220px)" }}>
 
-            {/* TEXT */}
-            {tab === "text" && (
-              <div>
-                <div style={{ background:surface, borderRadius:16, border:`1.5px solid ${border}`, padding:16, marginBottom:12 }}>
-                  <textarea value={input}
-                    onChange={e => { setInput(e.target.value); setSearched(false); setMatch(null); }}
-                    onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleDiagnose(); } }}
-                    placeholder={lang === "ar"
-                      ? "اكتب المشكلة بكلامك... مثلاً: \"المحرك فيه صوت طقطقة وبيسخن على الطريق\""
-                      : "Describe freely... e.g. \"Engine knocking and overheating on the highway\""}
-                    rows={4}
-                    style={{ width:"100%", background:"transparent", border:"none", outline:"none", color:textPri, fontSize:14, fontFamily:"inherit", lineHeight:1.75, resize:"none", direction:dir as React.CSSProperties["direction"], textAlign:dir === "rtl" ? "right" : "left" }}
-                  />
+            {/* ── Chat thread ── */}
+            <div style={{ flex:1, paddingTop:20, paddingBottom:8, display:"flex", flexDirection:"column", gap:14 }}>
+
+              {/* Quick suggestions — only show before first user message */}
+              {turnCount === 0 && (
+                <div style={{ padding:"10px 0" }}>
+                  <p style={{ fontSize:11, color:textTer, marginBottom:9, textTransform:"uppercase", letterSpacing:".06em" }}>
+                    {lang === "ar" ? "أمثلة سريعة — اضغط أو اكتب بنفسك" : "Quick examples — tap or type your own"}
+                  </p>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
+                    {suggestions.map(s => (
+                      <button key={s} onClick={() => handleSend(s)}
+                        style={{ padding:"7px 13px", borderRadius:99, fontSize:12, background:accentMuted, border:`1px solid ${accentBorder}`, cursor:"pointer", fontFamily:"inherit", color:accent, fontWeight:500, transition:"background .15s" }}
+                        onMouseEnter={e => (e.currentTarget.style.background = isDark ? "rgba(110,127,119,.22)" : "rgba(33,78,79,.14)")}
+                        onMouseLeave={e => (e.currentTarget.style.background = accentMuted)}
+                      >{s}</button>
+                    ))}
+                  </div>
                 </div>
-                <button onClick={() => handleDiagnose()} style={{ width:"100%", padding:14, borderRadius:12, background:accent, color:"#fff", fontSize:14, fontWeight:700, border:"none", cursor:"pointer", fontFamily:"inherit", boxShadow:`0 4px 16px rgba(33,78,79,.25)` }}
-                  onMouseEnter={e => (e.currentTarget.style.opacity = ".87")}
-                  onMouseLeave={e => (e.currentTarget.style.opacity = "1")}
-                >
-                  🔍 {lang === "ar" ? "تشخيص الآن" : "Diagnose now"}
-                </button>
-                {!searched && (
-                  <div style={{ marginTop:16 }}>
-                    <p style={{ fontSize:11, color:textTer, marginBottom:8, textTransform:"uppercase", letterSpacing:".06em" }}>
-                      {lang === "ar" ? "اقتراحات سريعة" : "Quick suggestions"}
-                    </p>
-                    <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
-                      {suggestions.map(s => (
-                        <button key={s} onClick={() => { setInput(s); handleDiagnose(s); }}
-                          style={{ padding:"7px 14px", borderRadius:99, fontSize:12, background:accentMuted, border:`1px solid ${accentBorder}`, cursor:"pointer", fontFamily:"inherit", color:accent, fontWeight:500 }}
-                          onMouseEnter={e => (e.currentTarget.style.background = isDark ? "rgba(110,127,119,.22)" : "rgba(33,78,79,.14)")}
-                          onMouseLeave={e => (e.currentTarget.style.background = accentMuted)}
-                        >{s}</button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
 
-            {/* VOICE */}
-            {tab === "voice" && (
-              <div style={{ textAlign:"center" }}>
-                {!voiceSupported ? (
-                  <div style={{ background:surface, borderRadius:16, border:`1px solid ${border}`, padding:"40px 24px" }}>
-                    <div style={{ fontSize:40, marginBottom:12 }}>🎙️</div>
-                    <p style={{ fontSize:15, fontWeight:700, color:textPri, margin:"0 0 8px" }}>{lang === "ar" ? "المتصفح مش بيدعم التعرف على الصوت" : "Browser doesn't support voice recognition"}</p>
-                    <p style={{ fontSize:13, color:textTer, margin:0 }}>{lang === "ar" ? "جرب Chrome أو Safari على الموبايل" : "Try Chrome or Safari on mobile"}</p>
-                  </div>
-                ) : (
-                  <div>
-                    <div style={{ marginBottom:24 }}>
-                      <button onClick={listening ? stopListening : startListening} style={{
-                        width:100, height:100, borderRadius:"50%",
-                        background: listening ? "#EF4444" : accent,
-                        border:"none", cursor:"pointer", fontSize:38,
-                        display:"inline-flex", alignItems:"center", justifyContent:"center",
-                        boxShadow: listening ? "0 0 0 16px rgba(239,68,68,.15),0 0 0 32px rgba(239,68,68,.07)" : `0 4px 24px rgba(33,78,79,.3)`,
-                        transition:"all .25s",
-                      }}>🎙️</button>
-                    </div>
-                    <p style={{ fontSize:14, fontWeight:600, color: listening ? "#EF4444" : textSec, marginBottom:8 }}>
-                      {listening ? (lang === "ar" ? "🔴 بيسمعك..." : "🔴 Listening...") : (lang === "ar" ? "اضغط المايك واتكلم" : "Tap mic and speak")}
-                    </p>
-                    {transcript && (
-                      <div style={{ background:surface, borderRadius:14, border:`1px solid ${border}`, padding:"14px 18px", marginBottom:14, textAlign:dir === "rtl" ? "right" : "left" }}>
-                        <p style={{ fontSize:11, color:textTer, margin:"0 0 6px", textTransform:"uppercase", letterSpacing:".06em" }}>{lang === "ar" ? "ما قلته" : "You said"}</p>
-                        <p style={{ fontSize:14, color:textPri, margin:0, lineHeight:1.7 }}>{transcript}</p>
-                      </div>
-                    )}
-                    {transcript && !listening && (
-                      <div style={{ display:"flex", gap:10 }}>
-                        <button onClick={() => { setTranscript(""); setSearched(false); setMatch(null); }} style={{ flex:1, padding:12, borderRadius:12, background:"transparent", border:`1px solid ${border}`, color:textSec, fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
-                          {lang === "ar" ? "إعادة" : "Record again"}
-                        </button>
-                        <button onClick={diagnoseFromVoice} style={{ flex:2, padding:12, borderRadius:12, background:accent, color:"#fff", fontSize:13, fontWeight:700, border:"none", cursor:"pointer", fontFamily:"inherit" }}>
-                          🔍 {lang === "ar" ? "تشخيص" : "Diagnose"}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* PHOTO */}
-            {tab === "photo" && (
-              <div>
-                <div
-                  onClick={() => !photoPreview && fileInputRef.current?.click()}
-                  onDragOver={e => { e.preventDefault(); setPhotoDragging(true); }}
-                  onDragLeave={() => setPhotoDragging(false)}
-                  onDrop={e => { e.preventDefault(); setPhotoDragging(false); const f = e.dataTransfer.files[0]; if (f?.type.startsWith("image/")) handlePhotoFile(f); }}
-                  style={{ borderRadius:16, border:`2px dashed ${photoDragging ? accent : border}`, background: photoDragging ? accentMuted : surface, overflow:"hidden", cursor: photoPreview ? "default" : "pointer", transition:"all .2s", marginBottom:14, minHeight: photoPreview ? "auto" : 200, display:"flex", alignItems:"center", justifyContent:"center", position:"relative" }}
-                >
-                  {photoPreview ? (
-                    <div style={{ width:"100%", position:"relative" }}>
-                      <img src={photoPreview} alt="car problem" style={{ width:"100%", maxHeight:320, objectFit:"contain", display:"block" }} />
-                      <button onClick={e => { e.stopPropagation(); setPhotoFile(null); setPhotoPreview(null); }} style={{ position:"absolute", top:10, insetInlineEnd:10, width:30, height:30, borderRadius:"50%", background:"rgba(0,0,0,.6)", border:"none", color:"#fff", cursor:"pointer", fontSize:16, display:"flex", alignItems:"center", justifyContent:"center" }}>×</button>
-                    </div>
-                  ) : (
-                    <div style={{ textAlign:"center", padding:40 }}>
-                      <div style={{ fontSize:44, marginBottom:12 }}>📷</div>
-                      <p style={{ fontSize:14, fontWeight:700, color:textPri, margin:"0 0 6px" }}>{lang === "ar" ? "التقط أو اختر صورة للمشكلة" : "Take or choose a photo of the problem"}</p>
-                      <p style={{ fontSize:12, color:textTer, margin:0 }}>{lang === "ar" ? "اسحب وأفلت أو اضغط للاختيار" : "Drag & drop, or tap to choose"}</p>
+              {/* Messages */}
+              {displayedMessages.map(msg => (
+                <div key={msg.id} style={{
+                  display:"flex",
+                  flexDirection: msg.role === "user" ? (dir === "rtl" ? "row" : "row-reverse") : "row",
+                  alignItems:"flex-start",
+                  gap:9,
+                }}>
+                  {/* Avatar */}
+                  {msg.role === "ai" && (
+                    <div style={{ width:34, height:34, borderRadius:10, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, flexShrink:0, marginTop:2 }}>
+                      🔧
                     </div>
                   )}
-                </div>
-                <input ref={fileInputRef} type="file" accept="image/*" capture="environment" style={{ display:"none" }} onChange={e => { const f = e.target.files?.[0]; if (f) handlePhotoFile(f); }} />
-                {photoPreview && (
-                  <div>
-                    <div style={{ background: isDark ? "rgba(239,68,68,.08)" : "#FFF7F0", border:`1px solid rgba(239,68,68,.2)`, borderRadius:12, padding:"12px 16px", marginBottom:12 }}>
-                      <p style={{ fontSize:12, color:"#EF4444", margin:0, lineHeight:1.6, fontWeight:500 }}>
-                        {lang === "ar" ? "⚠️ التشخيص بالصورة يحتاج مراجعة يدوية — ارسل الصورة على الإيميل." : "⚠️ Photo diagnosis requires manual review — send the photo by email."}
-                      </p>
+                  {/* Bubble */}
+                  <div style={{ maxWidth:"78%", display:"flex", flexDirection:"column", gap:8, alignItems: msg.role === "user" ? (dir === "rtl" ? "flex-start" : "flex-end") : "flex-start" }}>
+                    <div style={{
+                      padding:"11px 15px",
+                      borderRadius: msg.role === "ai"
+                        ? (dir === "rtl" ? "4px 16px 16px 16px" : "16px 4px 16px 16px")
+                        : (dir === "rtl" ? "16px 4px 16px 16px" : "4px 16px 16px 16px"),
+                      background: msg.role === "user" ? accent : surface,
+                      color: msg.role === "user" ? "#fff" : textPri,
+                      fontSize:14, lineHeight:1.75,
+                      border: msg.role === "ai" ? `1px solid ${border}` : "none",
+                      boxShadow: msg.role === "user" ? `0 2px 12px rgba(33,78,79,.25)` : "none",
+                      whiteSpace:"pre-line",
+                    }}>
+                      {msg.text}
                     </div>
-                    <a href={`mailto:Warsha.Finder@gmail.com?subject=${encodeURIComponent(lang === "ar" ? "صورة مشكلة سيارة — وَرْشة" : "Car Problem Photo — Warsha")}`}
-                      style={{ display:"block", width:"100%", padding:13, borderRadius:12, background:accent, color:"#fff", fontSize:14, fontWeight:700, textDecoration:"none", textAlign:"center" }}>
-                      📧 {lang === "ar" ? "إرسال الصورة للمراجعة" : "Send photo for review"}
-                    </a>
-                    <p style={{ fontSize:11, color:textTer, textAlign:"center", marginTop:8 }}>Warsha.Finder@gmail.com</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ── Diagnose Results ── */}
-            {searched && (
-              <div style={{ marginTop:24 }}>
-                {!match ? (
-                  <div style={{ textAlign:"center", padding:"40px 24px", background:surface, border:`1px solid ${border}`, borderRadius:16 }}>
-                    <div style={{ fontSize:40, marginBottom:12 }}>🤔</div>
-                    <p style={{ fontSize:15, fontWeight:700, color:textPri, margin:"0 0 8px" }}>{lang === "ar" ? "مش قادرين نتعرف على المشكلة" : "Couldn't identify the problem"}</p>
-                    <p style={{ fontSize:13, color:textTer, margin:"0 0 20px" }}>{lang === "ar" ? "جرب تكتب أكتر تفاصيل" : "Try adding more details"}</p>
-                    <Link href="/workshops" style={{ display:"inline-block", padding:"10px 24px", fontSize:13, background:accent, color:"#fff", borderRadius:10, textDecoration:"none", fontWeight:700 }}>
-                      {lang === "ar" ? "تصفح كل الورش" : "Browse all workshops"}
-                    </Link>
-                  </div>
-                ) : matchedCat && (
-                  <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-                    <div style={{ background:surface, border:`1px solid ${border}`, borderRadius:16, overflow:"hidden" }}>
-                      <div style={{ padding:"14px 18px", background:`${matchedCat.accent}10`, borderBottom:`1px solid ${matchedCat.accent}22`, display:"flex", alignItems:"center", gap:12 }}>
-                        <div style={{ width:40, height:40, borderRadius:12, background:`${matchedCat.accent}18`, border:`1px solid ${matchedCat.accent}30`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:20, flexShrink:0 }}>{matchedCat.icon}</div>
-                        <div style={{ flex:1 }}>
-                          <p style={{ fontSize:11, color:textTer, margin:"0 0 2px", textTransform:"uppercase", letterSpacing:".07em" }}>{lang === "ar" ? "التخصص المطلوب" : "Specialist needed"}</p>
-                          <p style={{ fontSize:15, fontWeight:700, color:matchedCat.accent, margin:0 }}>{lang === "ar" ? matchedCat.ar : matchedCat.en}</p>
-                        </div>
-                        <span style={{ fontSize:11, fontWeight:700, padding:"3px 10px", borderRadius:99, background:accentMuted, color:accent, border:`1px solid ${accentBorder}`, flexShrink:0 }}>
-                          {lang === "ar" ? CONFIDENCE[match.confidence].ar : CONFIDENCE[match.confidence].en}
-                        </span>
-                      </div>
-                      <div style={{ padding:18 }}>
-                        {(() => { const u = URGENCY[match.result.urgency]; return (
-                          <div style={{ display:"inline-flex", alignItems:"center", gap:7, padding:"6px 14px", borderRadius:99, marginBottom:14, background:`${u.color}12`, border:`1px solid ${u.color}28` }}>
-                            <span>{u.icon}</span><span style={{ fontSize:13, fontWeight:700, color:u.color }}>{lang === "ar" ? u.ar : u.en}</span>
-                          </div>
-                        ); })()}
-                        <p style={{ fontSize:14, color:textPri, lineHeight:1.78, margin:"0 0 16px" }}>
-                          {lang === "ar" ? match.result.diagnosis_ar : match.result.diagnosis_en}
-                        </p>
-                        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 15px", borderRadius:12, background: isDark ? "rgba(234,236,233,.04)" : "#F5F2EA", border:`1px solid ${border}` }}>
-                          <span style={{ fontSize:20 }}>💰</span>
-                          <div>
-                            <p style={{ fontSize:11, color:textTer, margin:"0 0 2px" }}>{lang === "ar" ? "تكلفة إصلاح متوقعة" : "Estimated repair cost"}</p>
-                            <p style={{ fontSize:14, fontWeight:700, color:textPri, margin:0 }}>{lang === "ar" ? match.result.cost_ar : match.result.cost_en}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    {matchedShops.length > 0 && matchedCat && (
-                      <div>
-                        <p style={{ fontSize:12, fontWeight:700, color:textTer, margin:"0 0 10px", textTransform:"uppercase", letterSpacing:".06em" }}>
-                          {lang === "ar" ? "ورش متخصصة" : "Specialist workshops"}
-                        </p>
-                        <div style={{ display:"flex", flexDirection:"column", gap:9 }}>
-                          {matchedShops.map(shop => (
-                            <Link key={shop.id} href={`/shop/${shop.id}`} style={{ display:"flex", alignItems:"center", gap:12, padding:"13px 15px", borderRadius:13, background:surface, border:`1px solid ${border}`, textDecoration:"none", transition:"all .15s" }}
-                              onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = accentBorder; (e.currentTarget as HTMLAnchorElement).style.transform = "translateY(-1px)"; }}
-                              onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; (e.currentTarget as HTMLAnchorElement).style.transform = "translateY(0)"; }}
-                            >
-                              <div style={{ width:40, height:40, borderRadius:11, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:19, flexShrink:0 }}>{matchedCat.icon}</div>
-                              <div style={{ flex:1, minWidth:0 }}>
-                                <div style={{ fontSize:14, fontWeight:700, color:textPri }}>{shop.name}</div>
-                                <div style={{ fontSize:12, color:textTer }}>📍 {shop.area[lang]}</div>
-                              </div>
-                              <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:4, flexShrink:0 }}>
-                                <div style={{ fontSize:13, fontWeight:700, color:textPri }}><span style={{ color:"#6E7F77" }}>★</span> {shop.rating}</div>
-                                <span style={{ fontSize:11, color:accent, fontWeight:600 }}>{lang === "ar" ? "عرض ←" : "View →"}</span>
-                              </div>
-                            </Link>
-                          ))}
-                        </div>
-                        <Link href={`/workshops?cat=${match.result.category}`} style={{ display:"inline-flex", alignItems:"center", gap:5, marginTop:12, fontSize:13, color:accent, textDecoration:"none", fontWeight:600 }}>
-                          {lang === "ar" ? "عرض كل الورش المتخصصة ←" : "View all specialist workshops →"}
-                        </Link>
+                    {/* Attached diagnosis card */}
+                    {msg.result && (
+                      <div style={{ width:"100%", maxWidth:460 }}>
+                        <DiagResultCard match={msg.result.match} matchedCat={msg.result.matchedCat} />
                       </div>
                     )}
-                    <p style={{ fontSize:11, color:textTer, textAlign:"center" }}>
-                      {lang === "ar" ? "⚠️ تشخيص تقريبي — استشر متخصص قبل أي إصلاح" : "⚠️ Approximate diagnosis — consult a specialist before any repair"}
-                    </p>
-                    <button onClick={() => { setSearched(false); setMatch(null); setInput(""); setTranscript(""); setPhotoFile(null); setPhotoPreview(null); }}
-                      style={{ padding:11, borderRadius:12, background:"transparent", border:`1px solid ${border}`, color:textSec, fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
-                      {lang === "ar" ? "تشخيص مشكلة جديدة" : "Diagnose another problem"}
-                    </button>
+                    {/* Reset button on result */}
+                    {msg.result && (
+                      <button onClick={resetChat} style={{ alignSelf: dir === "rtl" ? "flex-start" : "flex-end", padding:"8px 16px", borderRadius:10, background:"transparent", border:`1px solid ${border}`, color:textSec, fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"inherit", marginTop:4 }}>
+                        {lang === "ar" ? "🔄 تشخيص مشكلة جديدة" : "🔄 Diagnose another problem"}
+                      </button>
+                    )}
                   </div>
-                )}
+                </div>
+              ))}
+
+              {/* Typing indicator */}
+              {isTyping && (
+                <div style={{ display:"flex", alignItems:"flex-start", gap:9 }}>
+                  <div style={{ width:34, height:34, borderRadius:10, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, flexShrink:0 }}>🔧</div>
+                  <div style={{ padding:"12px 18px", borderRadius:"16px 4px 16px 16px", background:surface, border:`1px solid ${border}`, display:"inline-flex", alignItems:"center", gap:5 }}>
+                    {[0,1,2].map(i => (
+                      <span key={i} style={{ width:7, height:7, borderRadius:"50%", background:accent, display:"inline-block", animation:`dotBounce 1.2s ease-in-out ${i*0.2}s infinite` }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* ── Chat input bar ── */}
+            <div style={{ position:"sticky", bottom:0, background:bg, paddingTop:12, paddingBottom:8, borderTop:`1px solid ${border}` }}>
+              <div style={{ display:"flex", gap:9, alignItems:"flex-end" }}>
+                <textarea
+                  value={chatInput}
+                  onChange={e => setChatInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+                  placeholder={lang === "ar"
+                    ? "صف مشكلة سيارتك هنا... (Enter للإرسال)"
+                    : "Describe your car problem here... (Enter to send)"}
+                  rows={2}
+                  style={{
+                    flex:1, padding:"11px 14px", borderRadius:14,
+                    border:`1.5px solid ${border}`, background:surface, color:textPri,
+                    fontSize:14, fontFamily:"inherit", outline:"none",
+                    direction:dir as React.CSSProperties["direction"],
+                    resize:"none", lineHeight:1.6,
+                    transition:"border-color .15s",
+                  }}
+                  onFocus={e => (e.target.style.borderColor = accentBorder)}
+                  onBlur={e => (e.target.style.borderColor = border)}
+                />
+                <button onClick={() => handleSend()} disabled={isTyping || !chatInput.trim()}
+                  style={{
+                    width:46, height:46, borderRadius:14, flexShrink:0,
+                    background: (!chatInput.trim() || isTyping) ? (isDark ? "rgba(110,127,119,.15)" : "rgba(33,78,79,.1)") : accent,
+                    border:"none", cursor: (!chatInput.trim() || isTyping) ? "not-allowed" : "pointer",
+                    display:"flex", alignItems:"center", justifyContent:"center",
+                    fontSize:19, transition:"all .15s",
+                    color: (!chatInput.trim() || isTyping) ? textTer : "#fff",
+                  }}>
+                  {dir === "rtl" ? "←" : "→"}
+                </button>
               </div>
-            )}
+              <p style={{ fontSize:10, color:textTer, margin:"6px 0 0", textAlign:"center" }}>
+                {lang === "ar"
+                  ? "تشخيص تقريبي للمساعدة فقط — دايماً استشر ورشة متخصصة"
+                  : "Approximate diagnosis for guidance only — always consult a specialist workshop"}
+              </p>
+            </div>
           </div>
         </section>
       )}
@@ -1086,9 +1186,9 @@ function DiagnoseInner() {
       </footer>
 
       <style>{`
-        @keyframes micPulse {
-          0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,.4),0 0 0 0 rgba(239,68,68,.2); }
-          50% { box-shadow: 0 0 0 18px rgba(239,68,68,.15),0 0 0 36px rgba(239,68,68,.06); }
+        @keyframes dotBounce {
+          0%, 80%, 100% { transform: translateY(0); opacity: .4; }
+          40% { transform: translateY(-6px); opacity: 1; }
         }
         ::-webkit-scrollbar { display: none; }
         select option { background: #1F2A2E; color: #EAECE9; }
