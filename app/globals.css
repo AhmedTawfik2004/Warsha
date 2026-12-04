@@ -92,35 +92,35 @@ a {
 ────────────────────────────────────────────────────────────────────────────── */
 
 [data-theme="dark"] {
-  --accent:          #214E4F;
-  --accent-hover:    #6E7F77;
-  --accent-deep:     #1F2A2E;
-  --accent-muted:    rgba(33, 78, 79, 0.13);
-  --accent-muted-lg: rgba(33, 78, 79, 0.07);
-  --accent-border:   rgba(33, 78, 79, 0.45);
-  --accent-glow:     rgba(33, 78, 79, 0.22);
+  --accent:          #5BD6C2;
+  --accent-hover:    #82E6D5;
+  --accent-deep:     #173D43;
+  --accent-muted:    rgba(91, 214, 194, 0.13);
+  --accent-muted-lg: rgba(91, 214, 194, 0.07);
+  --accent-border:   rgba(91, 214, 194, 0.32);
+  --accent-glow:     rgba(91, 214, 194, 0.20);
 
-  --bg:              #0F1414;
-  --bg-secondary:    #1F2A2E;
-  --bg-card:         #1F2A2E;
-  --bg-card-hover:   #214E4F;
-  --bg-overlay:      rgba(31, 42, 46, 0.92);
+  --bg:              #0B1220;
+  --bg-secondary:    #101B2B;
+  --bg-card:         #142338;
+  --bg-card-hover:   #1A3045;
+  --bg-overlay:      rgba(11, 18, 32, 0.94);
 
-  --text-primary:    #EAECE9;
-  --text-secondary:  #6E7F77;
-  --text-tertiary:   #6E7F77;
-  --text-inverse:    #0F1414;
+  --text-primary:    #EAF1F8;
+  --text-secondary:  #A9B8C8;
+  --text-tertiary:   #8A9CAF;
+  --text-inverse:    #0B1220;
 
-  --border:          rgba(234, 236, 233, 0.08);
-  --border-strong:   rgba(234, 236, 233, 0.14);
-  --border-accent:   rgba(33, 78, 79, 0.55);
+  --border:          rgba(180, 198, 218, 0.12);
+  --border-strong:   rgba(180, 198, 218, 0.22);
+  --border-accent:   rgba(91, 214, 194, 0.38);
 
   --shadow-xs: 0 1px 2px rgba(0,0,0,0.5);
   --shadow-sm: 0 1px 4px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3);
   --shadow-md: 0 4px 16px rgba(0,0,0,0.6), 0 1px 4px rgba(0,0,0,0.4);
   --shadow-lg: 0 12px 40px rgba(0,0,0,0.7), 0 2px 8px rgba(0,0,0,0.5);
   --shadow-xl: 0 24px 64px rgba(0,0,0,0.8), 0 4px 16px rgba(0,0,0,0.6);
-  --shadow-accent: 0 8px 32px rgba(33,78,79,0.34), 0 2px 8px rgba(33,78,79,0.22);
+  --shadow-accent: 0 8px 32px rgba(91,214,194,0.22), 0 2px 8px rgba(91,214,194,0.14);
 }
 
 /* ─── BASE ───────────────────────────────────────────────────────────────── */

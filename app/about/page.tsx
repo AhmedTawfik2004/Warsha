@@ -38,16 +38,16 @@ function useThemeAndLang() {
 
 const VALUES = {
   ar: [
-    { icon: "🔍", title: "شفافية كاملة",    body: "عرض التقييمات والأسعار والتفاصيل بشكل واضح — بدون مفاجآت." },
-    { icon: "🛡️", title: "ورش موثوقة",      body: "كل ورشة على المنصة بتمر بعملية مراجعة قبل ما تتضاف." },
-    { icon: "📍", title: "سهولة الوصول",    body: "خريطة تفاعلية وبحث ذكي بيخلي لقاء الورشة المناسبة سهل." },
-    { icon: "💬", title: "تواصل مباشر",     body: "من غير وسيط — كلم الورشة على واتساب أو اتصل بيها فوراً." },
+    { icon: "", title: "شفافية كاملة",    body: "عرض التقييمات والأسعار والتفاصيل بشكل واضح — بدون مفاجآت." },
+    { icon: "", title: "ورش موثوقة",      body: "كل ورشة على المنصة بتمر بعملية مراجعة قبل ما تتضاف." },
+    { icon: "", title: "سهولة الوصول",    body: "خريطة تفاعلية وبحث ذكي بيخلي لقاء الورشة المناسبة سهل." },
+    { icon: "", title: "تواصل مباشر",     body: "من غير وسيط — كلم الورشة على واتساب أو اتصل بيها فوراً." },
   ],
   en: [
-    { icon: "🔍", title: "Full transparency",  body: "Ratings, prices, and details displayed clearly — no surprises." },
-    { icon: "🛡️", title: "Verified shops",     body: "Every shop on the platform goes through a review before being listed." },
-    { icon: "📍", title: "Easy to reach",      body: "Interactive map and smart search make finding the right shop simple." },
-    { icon: "💬", title: "Direct contact",     body: "No middleman — message the shop on WhatsApp or call directly." },
+    { icon: "", title: "Full transparency",  body: "Ratings, prices, and details displayed clearly — no surprises." },
+    { icon: "", title: "Verified shops",     body: "Every shop on the platform goes through a review before being listed." },
+    { icon: "", title: "Easy to reach",      body: "Interactive map and smart search make finding the right shop simple." },
+    { icon: "", title: "Direct contact",     body: "No middleman — message the shop on WhatsApp or call directly." },
   ],
 };
 
@@ -114,7 +114,6 @@ export default function AboutPage() {
                 background: "var(--bg-card)", border: "1px solid var(--border)",
                 textAlign: "center",
               }}>
-                <div style={{ fontSize: 28, marginBottom: 12 }} aria-hidden="true">{v.icon}</div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginBottom: 8 }}>{v.title}</div>
                 <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.7 }}>{v.body}</div>
               </div>
@@ -184,7 +183,7 @@ export default function AboutPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
             <a href="mailto:Warsha.Finder@gmail.com" style={{
               fontSize: 14, fontWeight: 600, color: "var(--accent)", textDecoration: "none",
-            }}>📧 Warsha.Finder@gmail.com</a>
+            }}> Warsha.Finder@gmail.com</a>
 
           </div>
           <div style={{ marginTop: 32 }}>

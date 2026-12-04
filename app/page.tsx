@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { t, CATEGORIES, FEATURED_SHOPS, type Lang } from "./lib/translations";
 import Navbar from "./components/Navbar";
+import RatingStars from "./components/RatingStars";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -764,7 +765,7 @@ export default function HomePage() {
                     fontSize: 19,
                   }}
                 >
-                  {cat.icon}
+                  {lang === "ar" ? cat.ar[0] : cat.en[0]}
                 </div>
 
                 <div>
@@ -915,7 +916,7 @@ export default function HomePage() {
                           color: "var(--text-tertiary)",
                         }}
                       >
-                        📍 {shop.area[lang]}
+                         {shop.area[lang]}
                       </div>
                     </div>
 
@@ -939,7 +940,7 @@ export default function HomePage() {
                         marginInlineStart: 12,
                       }}
                     >
-                      {cat?.icon ?? "🔧"}
+                      {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
                     </div>
                   </div>
 
@@ -951,23 +952,7 @@ export default function HomePage() {
                       marginBottom: 12,
                     }}
                   >
-                    {Array.from({ length: 5 }).map(
-                      (_, index) => (
-                        <span
-                          key={index}
-                          style={{
-                            color:
-                              index <
-                              Math.round(shop.rating)
-                                ? "var(--accent)"
-                                : "var(--border-strong)",
-                            fontSize: 12,
-                          }}
-                        >
-                          ★
-                        </span>
-                      )
-                    )}
+                    <RatingStars rating={shop.rating} size={12} filledColor="var(--accent)" />
 
                     <span
                       style={{
@@ -1182,15 +1167,6 @@ export default function HomePage() {
 
                 <div
                   style={{
-                    fontSize: 28,
-                    marginBottom: 12,
-                  }}
-                >
-                  {item.icon}
-                </div>
-
-                <div
-                  style={{
                     fontSize: 14,
                     fontWeight: 700,
                     color: "var(--text-primary)",
@@ -1376,7 +1352,7 @@ export default function HomePage() {
           {
             label: lang === "ar" ? "تشخيص" : "Diagnose",
             href: "/diagnose",
-            icon: "⚙",
+            icon: "",
           },
           {
             label: lang === "ar" ? "حسابي" : "Account",
@@ -1404,7 +1380,7 @@ export default function HomePage() {
                 lineHeight: 1,
               }}
             >
-              {item.icon}
+              {item.icon || item.label[0]}
             </span>
 
             <span

@@ -162,7 +162,6 @@ export default function AdminPage() {
 
   if (!authorized) return (
     <div style={{ minHeight:"100vh", background:"#080807", display:"flex", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:16 }}>
-      <div style={{ fontSize:56 }}>🚫</div>
       <p style={{ color:"#555", fontSize:15, margin:0 }}>Access denied</p>
       <Link href="/" style={{ color:"#E8730A", fontSize:13, textDecoration:"none" }}>← Go home</Link>
     </div>
@@ -372,7 +371,7 @@ export default function AdminPage() {
                           <TD>{s.name}</TD>
                           <TD muted>{s.category_id}</TD>
                           <TD muted>{s.area_en}</TD>
-                          <TD><span style={{ color:"#F59E0B", fontWeight:700 }}>★ {s.rating}</span></TD>
+                          <TD><span style={{ color:"#F59E0B", fontWeight:700 }}> {s.rating}</span></TD>
                           <TD muted>{s.phone || "—"}</TD>
                         </tr>
                       ))}

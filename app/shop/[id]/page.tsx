@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import Navbar from "../../components/Navbar";
 import { t, CATEGORIES, SHOPS, type Lang } from "../../lib/translations";
+import RatingStars from "../../components/RatingStars";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("light");
@@ -218,7 +219,7 @@ export default function ShopDetailPage() {
 
         {/* Photo count chip */}
         <div style={{ position: "absolute", bottom: 14, insetInlineEnd: 16, background: "rgba(0,0,0,.5)", backdropFilter: "blur(10px)", color: "#fff", padding: "4px 10px", borderRadius: 99, fontSize: 11, fontWeight: 600, border: "1px solid rgba(255,255,255,.15)" }}>
-          📷 {extras.photos.length}
+           {extras.photos.length}
         </div>
       </div>
 
@@ -234,7 +235,7 @@ export default function ShopDetailPage() {
               fontSize: 28, marginTop: -6,
               boxShadow: `0 4px 18px rgba(${rgb},.18)`,
             }}>
-              {cat?.icon ?? "🔧"}
+              {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
             </div>
 
             <div style={{ flex: 1 }}>
@@ -242,17 +243,13 @@ export default function ShopDetailPage() {
                 <h1 style={{ fontSize: 21, fontWeight: 900, color: textPri, margin: 0, letterSpacing: "-0.02em" }}>{shop.name}</h1>
                 {shop.rating >= 4.8 && (
                   <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 9px", borderRadius: 99, background: accentMuted, color: accent, border: `1px solid ${accentBorder}` }}>
-                    ⭐ {lang === "ar" ? "الأعلى تقييماً" : "Top Rated"}
+                     {lang === "ar" ? "الأعلى تقييماً" : "Top Rated"}
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 13, color: textSec, marginBottom: 9 }}>📍 {shop.area[lang]}</div>
+              <div style={{ fontSize: 13, color: textSec, marginBottom: 9 }}> {shop.area[lang]}</div>
               <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-                <div style={{ display: "flex", gap: 2 }}>
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <span key={i} style={{ color: i < Math.round(shop.rating) ? "#6E7F77" : (isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.13)"), fontSize: 14 }}>★</span>
-                  ))}
-                </div>
+                <RatingStars rating={shop.rating} size={14} filledColor="#6E7F77" emptyColor={isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.13)"} />
                 <span style={{ fontSize: 15, fontWeight: 800, color: textPri }}>{shop.rating}</span>
                 {shop.reviews > 0 && <span style={{ fontSize: 12, color: textTer }}>({shop.reviews} {tr.reviewUnit})</span>}
                 <span style={{ fontSize: 11, color: cat?.accent, fontWeight: 700, padding: "2px 9px", borderRadius: 99, background: `rgba(${rgb},.08)`, border: `1px solid rgba(${rgb},.18)` }}>
@@ -301,14 +298,14 @@ export default function ShopDetailPage() {
             </h2>
             <div style={{ display: "grid", gap: 11 }}>
               {[
-                { icon: "📍", label: lang === "ar" ? "المنطقة"         : "Area",     val: shop.area[lang] },
-                { icon: "🕐", label: lang === "ar" ? "مواعيد العمل"    : "Hours",    val: lang === "ar" ? extras.hoursAr : extras.hours },
-                { icon: "🏷️", label: lang === "ar" ? "التخصص"          : "Category", val: lang === "ar" ? cat?.ar : cat?.en },
-                { icon: "⭐", label: lang === "ar" ? "التقييم"          : "Rating",   val: `${shop.rating} / 5` },
-                ...(shop.reviews > 0 ? [{ icon: "💬", label: lang === "ar" ? "عدد التقييمات" : "Reviews", val: String(shop.reviews) }] : []),
+                { icon: "", label: lang === "ar" ? "المنطقة"         : "Area",     val: shop.area[lang] },
+                { icon: "", label: lang === "ar" ? "مواعيد العمل"    : "Hours",    val: lang === "ar" ? extras.hoursAr : extras.hours },
+                { icon: "", label: lang === "ar" ? "التخصص"          : "Category", val: lang === "ar" ? cat?.ar : cat?.en },
+                { icon: "", label: lang === "ar" ? "التقييم"          : "Rating",   val: `${shop.rating} / 5` },
+                ...(shop.reviews > 0 ? [{ icon: "", label: lang === "ar" ? "عدد التقييمات" : "Reviews", val: String(shop.reviews) }] : []),
               ].map(row => (
                 <div key={row.label} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <div style={{ width: 32, height: 32, borderRadius: 9, background: accentMuted, border: `1px solid ${accentBorder}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>{row.icon}</div>
+                  <div style={{ width: 32, height: 32, borderRadius: 9, background: accentMuted, border: `1px solid ${accentBorder}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: accent, flexShrink: 0 }}>{row.label[0]}</div>
                   <span style={{ fontSize: 13, color: textSec, width: 108, flexShrink: 0 }}>{row.label}</span>
                   <span style={{ fontSize: 13, color: textPri, fontWeight: 600 }}>{row.val}</span>
                 </div>
@@ -325,11 +322,7 @@ export default function ShopDetailPage() {
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ fontSize: 20, fontWeight: 900, color: textPri }}>{shop.rating}</span>
                 <div>
-                  <div style={{ display: "flex", gap: 1 }}>
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <span key={i} style={{ color: i < Math.round(shop.rating) ? "#6E7F77" : (isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.12)"), fontSize: 11 }}>★</span>
-                    ))}
-                  </div>
+                  <RatingStars rating={shop.rating} size={11} filledColor="#6E7F77" emptyColor={isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.12)"} />
                   <div style={{ fontSize: 10, color: textTer }}>{shop.reviews} {tr.reviewUnit}</div>
                 </div>
               </div>
@@ -345,9 +338,7 @@ export default function ShopDetailPage() {
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: textPri }}>{lang === "ar" ? rev.nameAr : rev.name}</div>
                       <div style={{ display: "flex", gap: 3, alignItems: "center", marginTop: 2 }}>
-                        {Array.from({ length: 5 }).map((_, j) => (
-                          <span key={j} style={{ color: j < rev.rating ? "#6E7F77" : (isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.12)"), fontSize: 10 }}>★</span>
-                        ))}
+                        <RatingStars rating={rev.rating} size={10} filledColor="#6E7F77" emptyColor={isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.12)"} />
                         <span style={{ fontSize: 11, color: textTer, marginInlineStart: 4 }}>{rev.date}</span>
                       </div>
                     </div>
@@ -380,13 +371,13 @@ export default function ShopDetailPage() {
                       onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; (e.currentTarget as HTMLAnchorElement).style.background = "transparent"; }}
                     >
                       <div style={{ width: 34, height: 34, borderRadius: 10, background: `rgba(${sRgb},.1)`, border: `1px solid rgba(${sRgb},.2)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, flexShrink: 0 }}>
-                        {sc?.icon}
+                        {sc ? (lang === "ar" ? sc.ar[0] : sc.en[0]) : ""}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: textPri, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
-                        <div style={{ fontSize: 11, color: textTer }}>📍 {s.area[lang]}</div>
+                        <div style={{ fontSize: 11, color: textTer }}> {s.area[lang]}</div>
                       </div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: accent, flexShrink: 0 }}>★ {s.rating}</div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: accent, flexShrink: 0 }}> {s.rating}</div>
                     </Link>
                   );
                 })}
@@ -418,7 +409,7 @@ export default function ShopDetailPage() {
             onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.opacity = "0.87"}
             onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.opacity = "1"}
           >
-            💬 {lang === "ar" ? "تواصل مع الورشة" : "Message this shop"}
+             {lang === "ar" ? "تواصل مع الورشة" : "Message this shop"}
           </Link>
 
           {/* Send photos — native <a> so mailto works reliably */}
@@ -435,7 +426,7 @@ export default function ShopDetailPage() {
             onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = accentBorder; (e.currentTarget as HTMLAnchorElement).style.color = accent; (e.currentTarget as HTMLAnchorElement).style.background = accentMuted; }}
             onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; (e.currentTarget as HTMLAnchorElement).style.color = textSec; (e.currentTarget as HTMLAnchorElement).style.background = "transparent"; }}
           >
-            📷 {lang === "ar" ? "إرسال صور" : "Send photos"}
+             {lang === "ar" ? "إرسال صور" : "Send photos"}
           </a>
         </div>
       </div>

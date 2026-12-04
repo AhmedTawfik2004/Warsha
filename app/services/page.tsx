@@ -39,42 +39,42 @@ function useThemeAndLang() {
 const SERVICES = [
   {
     id: 1,
-    icon: "🔧",
+    icon: "",
     accent: "#E8730A",
     ar: { title: "باقات الصيانة الدورية", body: "صيانة شاملة لسيارتك على فترات منتظمة — تغيير زيت، فلاتر، فرامل، إطارات، وفحص كامل لنظام التكييف والتعليق. اختار الورشة المناسبة وابدأ خطة صيانة منتظمة.", items: ["تغيير زيت ومرشحات", "فحص وتغيير فرامل", "فحص نظام التعليق", "فحص وصيانة تكييف السيارة", "فحص البطارية وكهرباء السيارة"], categories: ["mechanical", "car_ac"] },
     en: { title: "Routine Maintenance Packages", body: "Comprehensive scheduled maintenance for your car — oil changes, filters, brakes, tyres, and full checks for your A/C and suspension. Pick the right shop and start a regular maintenance plan.", items: ["Oil & filter changes", "Brake inspection & replacement", "Suspension system check", "A/C service & maintenance", "Battery & electrical checks"], categories: ["mechanical", "car_ac"] },
   },
   {
     id: 2,
-    icon: "🛠️",
+    icon: "",
     accent: "#EF4444",
     ar: { title: "خدمات الإصلاح المتخصصة", body: "إصلاح دقيق للأعطال الصعبة — موتور، جير، تعليق، شكمان، زجاج، وأكتر. ورش متخصصة بتعرف سيارتك أحسن ما بتعرفها.", items: ["إصلاح المحرك وتيونينج", "إصلاح ناقل الحركة", "إصلاح وتغيير الزجاج", "إصلاح الهيكل والبودي", "تغيير وإصلاح الشكمان"], categories: ["mechanical", "glass_repair", "wrapping", "performance"] },
     en: { title: "Specialized Repair Services", body: "Precise repairs for complex faults — engine, gearbox, suspension, exhaust, glass, and more. Specialist workshops who know your car better than anyone.", items: ["Engine repair & tuning", "Gearbox repair", "Glass replacement & repair", "Bodywork & panel repair", "Exhaust replacement & repair"], categories: ["mechanical", "glass_repair", "wrapping", "performance"] },
   },
   {
     id: 3,
-    icon: "🧽",
+    icon: "",
     accent: "#14B8A6",
     ar: { title: "التنظيف والتفصيل", body: "اجعل سيارتك نظيفة زي الأول من الداخل والخارج — غسيل فوم، تلميع، شفط داخلي، حماية الطلاء، وتجديد الكشافات. خدمات تفصيل احترافية في مناطق مختلفة.", items: ["غسيل فوم خارجي كامل", "تلميع وحماية الطلاء", "شفط وتنظيف داخلي عميق", "تنظيف غرفة المحرك", "تجديد وتلميع الكشافات"], categories: ["car_wash", "car_detailing", "car_protection"] },
     en: { title: "Cleaning & Detailing", body: "Get your car looking brand new inside and out — foam wash, polishing, interior vacuum, paint protection, and headlight restoration. Professional detailing services across Cairo.", items: ["Full foam exterior wash", "Paint polish & protection", "Deep interior vacuum & cleaning", "Engine bay cleaning", "Headlight restoration & polish"], categories: ["car_wash", "car_detailing", "car_protection"] },
   },
   {
     id: 4,
-    icon: "💻",
+    icon: "",
     accent: "#06B6D4",
     ar: { title: "خدمات الفحص والدياجنوستيك", body: "اكتشف مشكلة عربيتك قبل ما تتفاقم — فحص كمبيوتر، مسح أكواد الأعطال، فحص أنظمة ABS والإيرباق، وتقرير مفصل عن حالة السيارة.", items: ["فحص كمبيوتر شامل", "مسح أكواد الأعطال OBD", "فحص نظام ABS والفرامل", "فحص نظام الإيرباق", "تقرير فحص كامل للسيارة"], categories: ["diagnostics", "mechanical"] },
     en: { title: "Diagnostic & Inspection Services", body: "Catch problems before they become expensive — computer diagnostics, fault code scanning, ABS and airbag system checks, and a full vehicle health report.", items: ["Full computer diagnostics", "OBD fault code scanning", "ABS & brake system check", "Airbag system inspection", "Complete vehicle inspection report"], categories: ["diagnostics", "mechanical"] },
   },
   {
     id: 5,
-    icon: "📍",
+    icon: "",
     accent: "#8B5CF6",
     ar: { title: "خدمات الموبايل والطلب أون ديماند", body: "مش قادر تجيب عربيتك للورشة؟ بعض الورش بتيجي عندك في البيت أو الشغل — تغيير زيت، فحص، وتغيير إطارات في مكانك.", items: ["تغيير زيت في موقعك", "فحص سريع في مكانك", "تغيير إطارات في مكانك", "مساعدة طوارئ على الطريق", "تشخيص أعطال في موقعك"], categories: ["mechanical", "tires"] },
     en: { title: "Mobile & On-Demand Services", body: "Can't bring your car to the shop? Some workshops come to you — at home or at work — for oil changes, inspections, and tyre changes wherever you are.", items: ["On-site oil change", "Quick inspection at your location", "Tyre change at your location", "Roadside emergency assistance", "On-site fault diagnosis"], categories: ["mechanical", "tires"] },
   },
   {
     id: 6,
-    icon: "🏭",
+    icon: "",
     accent: "#2563EB",
     ar: { title: "مراكز صيانة ماركات متخصصة", body: "مراكز صيانة متخصصة للسيارات الألمانية واليابانية في منطقة الرحاب.", items: ["German Service Center (G.S.C) — صيانة Mercedes", "تويوتا الرحاب — صيانة وخدمة Toyota"], categories: ["mechanical"] },
     en: { title: "Specialist Brand Service Centres", body: "Specialist repair and maintenance centres for German and Japanese vehicles in El Rehab.", items: ["German Service Center (G.S.C) — Mercedes repair", "Toyota El Rehab — Toyota service"], categories: ["mechanical"] },
@@ -129,12 +129,6 @@ export default function ServicesPage() {
               >
                 {/* Number + icon */}
                 <div style={{ flexShrink: 0, textAlign: "center" }}>
-                  <div style={{
-                    width: 52, height: 52, borderRadius: "var(--radius-lg)",
-                    background: `${svc.accent}18`, border: `1px solid ${svc.accent}35`,
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    fontSize: 22, marginBottom: 6,
-                  }} aria-hidden="true">{svc.icon}</div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: svc.accent, letterSpacing: ".05em" }}>{num}</div>
                 </div>
 

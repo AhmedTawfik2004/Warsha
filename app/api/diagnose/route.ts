@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const GEMINI_API_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent";
 
 const SYSTEM_PROMPT_AR = `أنت مساعد تشخيص السيارات لتطبيق "وَرْشة" المصري.
 مهمتك: مساعدة أصحاب السيارات في مصر على فهم مشاكل سياراتهم.
@@ -16,6 +16,7 @@ const SYSTEM_PROMPT_AR = `أنت مساعد تشخيص السيارات لتطب
 - لو مش قادر تحدد المشكلة، اقترح فحص كمبيوتر OBD2
 - ردودك مختصرة وواضحة (٣–٦ أسطر كحد أقصى)
 - لا تستخدم ماركداون أو نجوم أو هيدرز — بس نص عادي مع줄 فصل بين الأفكار
+- لا تستخدم أي رموز تعبيرية
 - خليك صادق — لو المشكلة محتاج متخصص قول كده`;
 
 const SYSTEM_PROMPT_EN = `You are a car diagnostics assistant for "Warsha", an Egyptian automotive app.
@@ -31,6 +32,7 @@ Important rules:
 - If you can't identify the problem, suggest an OBD2 computer scan
 - Keep responses concise and clear (3–6 lines max)
 - No markdown, no stars, no headers — plain text with line breaks between ideas
+- Do not use emojis
 - Be honest — if the problem needs a specialist, say so`;
 
 export async function POST(req: NextRequest) {

@@ -284,13 +284,13 @@ export default function ListShopPage() {
                       onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = "var(--border)"; (e.currentTarget as HTMLAnchorElement).style.transform = "translateY(0)"; }}
                     >
                       <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(" + rgb + ",.1)", border: "1px solid rgba(" + rgb + ",.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>
-                        {cat?.icon ?? "🔧"}
+                        {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shop.name}</div>
                         <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 2 }}>{shop.area[lang]}</div>
                       </div>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: "#F59E0B", flexShrink: 0 }}>{"★ " + shop.rating}</span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: "#F59E0B", flexShrink: 0 }}>{" " + shop.rating}</span>
                     </Link>
                   );
                 })}

@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "../../lib/supabase";
+import ThemeIcon from "../../components/ThemeIcon";
 
 const S = {
   ar: { title:"تسجيل الدخول", sub:"مرحباً بيك في ورشة", email:"البريد الإلكتروني", pass:"كلمة المرور", btn:"دخول", loading:"جاري الدخول...", noAcc:"مش عندك حساب؟", reg:"سجّل دلوقتي", forgot:"نسيت كلمة المرور؟", errInvalid:"البريد أو كلمة المرور غلط", errGen:"حصل خطأ، حاول تاني", lang:"EN" },
@@ -56,7 +57,7 @@ export default function LoginPage() {
         </Link>
         <div style={{ display:"flex", gap:8 }}>
           <button onClick={toggleLang} style={{ height:32, padding:"0 10px", borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", fontSize:12, fontWeight:600, color:"var(--text-secondary)", fontFamily:"inherit" }}>{tr.lang}</button>
-          <button onClick={toggleTheme} style={{ width:32, height:32, borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", fontSize:14 }}>{theme==="dark"?"☀️":"🌙"}</button>
+          <button onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} style={{ width:32, height:32, borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", display:"grid", placeItems:"center", color:"var(--text-secondary)" }}><ThemeIcon theme={theme} /></button>
         </div>
       </nav>
 

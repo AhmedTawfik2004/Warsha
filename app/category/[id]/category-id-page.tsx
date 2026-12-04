@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { t, CATEGORIES, SHOPS, type Lang } from "../../lib/translations";
 import { WarshaLogo } from "../../components/Navbar";
+import ThemeIcon from "../../components/ThemeIcon";
+import RatingStars from "../../components/RatingStars";
 
 // ─── Theme & Lang hook (same as homepage) ──────────────────────────────────
 
@@ -44,7 +46,7 @@ function hexRgb(hex: string) {
   return r ? `${parseInt(r[1],16)},${parseInt(r[2],16)},${parseInt(r[3],16)}` : "232,115,10";
 }
 
-function ThemeToggle({ theme, onToggle }: { theme: string; onToggle: () => void }) {
+function ThemeToggle({ theme, onToggle }: { theme: "dark" | "light"; onToggle: () => void }) {
   return (
     <button
       onClick={onToggle}
@@ -59,7 +61,7 @@ function ThemeToggle({ theme, onToggle }: { theme: string; onToggle: () => void 
         color: "var(--text-secondary)",
       }}
     >
-      {theme === "dark" ? "☀️" : "🌙"}
+      <ThemeIcon theme={theme} />
     </button>
   );
 }
@@ -168,7 +170,7 @@ export default function CategoryPage() {
               background: `rgba(${rgb},.1)`, border: `1px solid rgba(${rgb},.28)`,
               flexShrink: 0,
             }} aria-hidden="true">
-              {category.icon}
+              {lang === "ar" ? category.ar[0] : category.en[0]}
             </div>
             <div>
               <h1 style={{ fontSize: 24, fontWeight: 900, color: "var(--text-primary)", margin: 0 }}>
@@ -229,16 +231,10 @@ export default function CategoryPage() {
                         {shop.area[lang]}
                       </div>
                     </div>
-                    <div style={{
-                      width: 38, height: 38, borderRadius: 10, fontSize: 16,
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      background: "var(--accent-muted)", border: "1px solid var(--accent-border)",
-                      flexShrink: 0,
-                    }} aria-hidden="true">🔧</div>
                   </div>
 
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, direction: dir }}>
-                    <span style={{ color: "var(--accent)" }}>★</span>
+                    <RatingStars rating={shop.rating} size={13} filledColor="var(--accent)" />
                     <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{shop.rating}</span>
                     <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>
                       ({shop.reviews} {tr.reviewUnit})

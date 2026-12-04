@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signUp } from "../../lib/supabase";
+import ThemeIcon from "../../components/ThemeIcon";
 
 const S = {
   ar: { title:"إنشاء حساب", sub:"انضم لورشة مجاناً", roleLabel:"نوع الحساب", carTitle:"صاحب سيارة", carDesc:"أدور على ورش وتواصل معاهم", shopTitle:"صاحب ورشة", shopDesc:"أسجّل ورشتي وأستقبل عملاء", name:"الاسم الكامل", phone:"رقم الموبايل", email:"البريد الإلكتروني", pass:"كلمة المرور", passHint:"٦ أحرف على الأقل", btn:"إنشاء الحساب", loading:"جاري إنشاء الحساب...", have:"عندك حساب؟", login:"سجّل دخولك", errEmail:"البريد مستخدم بالفعل", errGen:"حصل خطأ", lang:"EN" },
@@ -59,7 +60,7 @@ export default function RegisterPage() {
         </Link>
         <div style={{ display:"flex", gap:8 }}>
           <button onClick={toggleLang} style={{ height:32, padding:"0 10px", borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", fontSize:12, fontWeight:600, color:"var(--text-secondary)", fontFamily:"inherit" }}>{tr.lang}</button>
-          <button onClick={toggleTheme} style={{ width:32, height:32, borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", fontSize:14 }}>{theme==="dark"?"☀️":"🌙"}</button>
+          <button onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} style={{ width:32, height:32, borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", display:"grid", placeItems:"center", color:"var(--text-secondary)" }}><ThemeIcon theme={theme} /></button>
         </div>
       </nav>
 
@@ -82,7 +83,7 @@ export default function RegisterPage() {
                   border: role===r ? "1.5px solid rgba(232,115,10,.4)" : "1px solid var(--border)",
                   transition:"all .15s",
                 }}>
-                  <div style={{ fontSize:18, marginBottom:4 }}>{r==="car_owner"?"🚗":"🔧"}</div>
+                  <div style={{ fontSize:18, marginBottom:4 }}>{r==="car_owner"?"":""}</div>
                   <div style={{ fontSize:12, fontWeight:700, color:role===r?"var(--accent)":"var(--text-primary)" }}>
                     {r==="car_owner" ? tr.carTitle : tr.shopTitle}
                   </div>

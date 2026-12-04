@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
+import RatingStars from "../components/RatingStars";
 import { t, CATEGORIES, SHOPS, type Lang } from "../lib/translations";
 
 function useThemeAndLang() {
@@ -132,7 +133,7 @@ function WorkshopsInner() {
                 border: isActive ? `1.5px solid rgba(${rgb},.35)` : "1px solid var(--border)",
                 transition: "all .15s",
               }}>
-                <span>{cat.icon}</span>
+                <span>{lang === "ar" ? cat.ar[0] : cat.en[0]}</span>
                 {lang === "ar" ? cat.ar : cat.en}
               </button>
             );
@@ -168,7 +169,7 @@ function WorkshopsInner() {
                     {/* Category badge */}
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
                       <div style={{ width: 26, height: 26, borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", background: `rgba(${rgb},.1)`, border: `1px solid rgba(${rgb},.2)`, flexShrink: 0 }}>
-                        {cat?.icon}
+                        {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
                       </div>
                       <span style={{ fontSize: 11, fontWeight: 600, color: cat?.accent }}>
                         {lang === "ar" ? cat?.ar : cat?.en}
@@ -183,16 +184,12 @@ function WorkshopsInner() {
                     {/* Name + area */}
                     <div style={{ marginBottom: 10 }}>
                       <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 2 }}>{shop.name}</div>
-                      <div style={{ fontSize: 12, color: "var(--text-tertiary)" }}>📍 {shop.area[lang]}</div>
+                      <div style={{ fontSize: 12, color: "var(--text-tertiary)" }}> {shop.area[lang]}</div>
                     </div>
 
                     {/* Rating */}
                     <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>
-                      <div style={{ display: "flex", gap: 1 }}>
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <span key={i} style={{ color: i < Math.round(shop.rating) ? "#F59E0B" : "var(--border-strong)", fontSize: 11 }}>★</span>
-                        ))}
-                      </div>
+                      <RatingStars rating={shop.rating} size={11} />
                       <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{shop.rating}</span>
                       {shop.reviews > 0 && <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>({shop.reviews})</span>}
                     </div>

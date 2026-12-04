@@ -148,7 +148,7 @@ function ChatInner() {
                     textTransform: "uppercase",
                   }}
                 >
-                  {cat.icon} {lang === "ar" ? cat.ar : cat.en}
+                  {lang === "ar" ? cat.ar : cat.en}
                 </div>
               )}
               <h2
@@ -163,7 +163,7 @@ function ChatInner() {
                 {shop.name}
               </h2>
               <p style={{ fontSize: 13, color: textSec, margin: 0 }}>
-                📍 {shop.area[lang]}
+                 {shop.area[lang]}
               </p>
             </div>
 
@@ -206,7 +206,6 @@ function ChatInner() {
                 background: "#25D366",
                 color: "#fff",
                 fontWeight: 800,
-                fontSize: 16,
                 textDecoration: "none",
                 boxShadow: "0 4px 20px rgba(37,211,102,.35)",
                 transition: "opacity .15s",
@@ -240,7 +239,7 @@ function ChatInner() {
               onMouseEnter={e => ((e.currentTarget as HTMLAnchorElement).style.borderColor = "#25D366")}
               onMouseLeave={e => ((e.currentTarget as HTMLAnchorElement).style.borderColor = border)}
             >
-              📞 {lang === "ar" ? "اتصال مباشر" : "Call directly"} — {shop.phone}
+               {lang === "ar" ? "اتصال مباشر" : "Call directly"} — {shop.phone}
             </a>
 
             {/* Tags */}
@@ -366,7 +365,7 @@ function ChatInner() {
                     flexShrink: 0,
                   }}
                 >
-                  {cat?.icon}
+                  {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
                 </div>
 
                 {/* Info */}
@@ -384,9 +383,9 @@ function ChatInner() {
                     {s.name}
                   </div>
                   <div style={{ fontSize: 12, color: textSec, marginTop: 2 }}>
-                    📍 {s.area[lang]}{" "}
+                     {s.area[lang]}{" "}
                     <span style={{ marginInline: 4 }}>·</span>
-                    ⭐ <span style={{ color: "#F59E0B", fontWeight: 700 }}>{s.rating}</span>
+                     <span style={{ color: "#F59E0B", fontWeight: 700 }}>{s.rating}</span>
                   </div>
                 </div>
 
@@ -403,13 +402,15 @@ function ChatInner() {
                       borderRadius: 10,
                       background: isDark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.04)",
                       border: `1px solid ${border}`,
-                      fontSize: 16,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: "var(--text-primary)",
                       textDecoration: "none",
                       flexShrink: 0,
                     }}
                     title={s.phone ?? undefined}
                   >
-                    📞
+                    {lang === "ar" ? "اتصال" : "Call"}
                   </a>
                   <a
                     href={whatsappUrl(s.phone)}

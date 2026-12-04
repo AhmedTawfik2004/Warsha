@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { t, CATEGORIES, SHOPS, type Lang } from "./lib/translations";
+import ThemeIcon from "./components/ThemeIcon";
+import RatingStars from "./components/RatingStars";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -41,11 +43,11 @@ function hexRgb(hex: string) {
   return r ? `${parseInt(r[1],16)},${parseInt(r[2],16)},${parseInt(r[3],16)}` : "232,115,10";
 }
 
-function ThemeToggle({ theme, onToggle }: { theme: string; onToggle: () => void }) {
+function ThemeToggle({ theme, onToggle }: { theme: "dark" | "light"; onToggle: () => void }) {
   return (
     <button onClick={onToggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
       style={{ width: 36, height: 36, borderRadius: 10, background: "var(--bg-secondary)", border: "1px solid var(--border)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, transition: "background .2s", color: "var(--text-secondary)" }}>
-      {theme === "dark" ? "☀️" : "🌙"}
+      <ThemeIcon theme={theme} />
     </button>
   );
 }
@@ -114,14 +116,11 @@ export default function ShopPage() {
           </Link>
 
           <div style={{ display: "flex", alignItems: "flex-start", gap: 16, marginBottom: 8, direction: dir }}>
-            <div style={{ width: 56, height: 56, borderRadius: "var(--radius-lg)", fontSize: 26, display: "flex", alignItems: "center", justifyContent: "center", background: `rgba(${rgb},.1)`, border: `1px solid rgba(${rgb},.28)`, flexShrink: 0 }} aria-hidden="true">
-              {category.icon}
-            </div>
             <div style={{ flex: 1 }}>
               <h1 style={{ fontSize: 24, fontWeight: 900, color: "var(--text-primary)", margin: 0 }}>{shop.name}</h1>
               <p style={{ fontSize: 13, color: "var(--text-tertiary)", margin: "4px 0 0" }}>{shop.area[lang]}</p>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
-                <span style={{ color: "var(--accent)" }}>★</span>
+                <RatingStars rating={shop.rating} size={13} filledColor="var(--accent)" />
                 <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{shop.rating}</span>
                 <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>({shop.reviews} {tr.reviewUnit})</span>
               </div>
@@ -142,7 +141,7 @@ export default function ShopPage() {
           {shop.phone && (
             <button className="warsha-btn-ghost" style={{ flex: "1 1 160px", padding: "12px 20px", fontSize: 14, fontFamily: "inherit" }}
               onClick={() => window.open(`tel:${shop.phone}`, "_blank")}>
-              📞 {shop.phone}
+               {shop.phone}
             </button>
           )}
           <button className="warsha-btn-ghost" style={{ flex: "1 1 160px", padding: "12px 20px", fontSize: 14, fontFamily: "inherit" }}
@@ -153,7 +152,7 @@ export default function ShopPage() {
         {!shop.phone && (
           <div style={{ maxWidth: 760, margin: "10px auto 0" }}>
             <p style={{ fontSize: 12, color: "var(--text-tertiary)" }}>
-              {lang === "ar" ? "📍 رقم التواصل غير متاح حالياً — استخدم الاتجاهات للوصول للورشة" : "📍 Contact number not listed yet — use directions to find the shop"}
+              {lang === "ar" ? " رقم التواصل غير متاح حالياً — استخدم الاتجاهات للوصول للورشة" : " Contact number not listed yet — use directions to find the shop"}
             </p>
           </div>
         )}

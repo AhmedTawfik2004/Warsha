@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import Navbar from "../../components/Navbar";
+import RatingStars from "../../components/RatingStars";
 import { t, CATEGORIES, SHOPS, type Lang } from "../../lib/translations";
 
 function useThemeAndLang() {
@@ -86,7 +87,7 @@ export default function CategoryPage() {
           </Link>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <div style={{ width: 52, height: 52, borderRadius: 14, fontSize: 26, display: "flex", alignItems: "center", justifyContent: "center", background: `rgba(${rgb},.1)`, border: `1px solid rgba(${rgb},.2)`, flexShrink: 0 }}>
-              {category.icon}
+              {lang === "ar" ? category.ar[0] : category.en[0]}
             </div>
             <div>
               <h1 style={{ fontSize: 22, fontWeight: 800, color: textPrimary, margin: "0 0 3px", letterSpacing: "-0.01em" }}>
@@ -124,14 +125,10 @@ export default function CategoryPage() {
                   )}
                   <div style={{ marginBottom: 10 }}>
                     <div style={{ fontSize: 15, fontWeight: 700, color: textPrimary, marginBottom: 2 }}>{shop.name}</div>
-                    <div style={{ fontSize: 12, color: textTertiary }}>📍 {shop.area[lang]}</div>
+                    <div style={{ fontSize: 12, color: textTertiary }}> {shop.area[lang]}</div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>
-                    <div style={{ display: "flex", gap: 1 }}>
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <span key={i} style={{ color: i < Math.round(shop.rating) ? "#F59E0B" : (isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.12)"), fontSize: 11 }}>★</span>
-                      ))}
-                    </div>
+                    <RatingStars rating={shop.rating} size={11} emptyColor={isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.12)"} />
                     <span style={{ fontSize: 13, fontWeight: 700, color: textPrimary }}>{shop.rating}</span>
                     <span style={{ fontSize: 12, color: textTertiary }}>({shop.reviews} {tr.reviewUnit})</span>
                   </div>
@@ -145,7 +142,7 @@ export default function CategoryPage() {
                       onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.background = "#C85E00"}
                       onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.background = "#E8730A"}
                     >
-                      💬 {lang === "ar" ? "تواصل" : "Message"}
+                       {lang === "ar" ? "تواصل" : "Message"}
                     </Link>
                     <Link href={`/shop/${shop.id}`} style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: "transparent", border: `1px solid ${borderColor}`, color: textSecondary, fontSize: 13, fontWeight: 600, textDecoration: "none", textAlign: "center", display: "block", transition: "all .15s" }}
                       onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = "#E8730A"; (e.currentTarget as HTMLAnchorElement).style.color = "#E8730A"; }}

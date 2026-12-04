@@ -24,17 +24,17 @@ export default function MobileNav() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const bg     = isDark ? "rgba(10,10,9,0.97)"   : "rgba(255,255,255,0.97)";
-  const border = isDark ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.08)";
-  const active = isDark ? "#6E7F77"               : "#214E4F";
-  const muted  = isDark ? "rgba(234,236,233,.40)" : "rgba(0,0,0,.35)";
+  const bg     = isDark ? "rgba(11,18,32,0.96)"   : "rgba(255,255,255,0.97)";
+  const border = isDark ? "rgba(180,198,218,.14)" : "rgba(0,0,0,.08)";
+  const active = isDark ? "#5BD6C2"               : "#146C63";
+  const muted  = isDark ? "rgba(218,229,240,.68)" : "rgba(0,0,0,.45)";
 
   const items = [
-    { href: "/",          icon: "🏠", label: lang === "ar" ? "الرئيسية" : "Home" },
-    { href: "/workshops", icon: "🔍", label: lang === "ar" ? "الورش"    : "Workshops" },
-    { href: "/map",       icon: "🗺️", label: lang === "ar" ? "الخريطة"  : "Map" },
-    { href: "/diagnose",  icon: "🔧", label: lang === "ar" ? "تشخيص"    : "Diagnose" },
-    { href: "/dashboard", icon: "👤", label: lang === "ar" ? "حسابي"    : "Account" },
+    { href: "/",          icon: "", label: lang === "ar" ? "الرئيسية" : "Home" },
+    { href: "/workshops", icon: "", label: lang === "ar" ? "الورش"    : "Workshops" },
+    { href: "/map",       icon: "", label: lang === "ar" ? "الخريطة"  : "Map" },
+    { href: "/diagnose",  icon: "", label: lang === "ar" ? "تشخيص"    : "Diagnose" },
+    { href: "/dashboard", icon: "", label: lang === "ar" ? "حسابي"    : "Account" },
   ];
 
   return (
@@ -80,7 +80,6 @@ export default function MobileNav() {
                 borderTop: isActive ? `2px solid ${active}` : "2px solid transparent",
               }}
             >
-              <span style={{ fontSize: 20, lineHeight: 1 }}>{item.icon}</span>
               <span>{item.label}</span>
             </Link>
           );

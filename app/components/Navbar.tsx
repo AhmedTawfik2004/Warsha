@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from "react";
 import type { Lang } from "../lib/translations";
 import { t } from "../lib/translations";
 import { getCurrentUser, signOut } from "../lib/supabase";
+import ThemeIcon from "./ThemeIcon";
 
 const ADMIN_EMAIL = "tkelite2004@gmail.com";
 
@@ -101,12 +102,12 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
   const [loggingOut, setLoggingOut] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const bg = isDark ? "rgba(10,10,9,0.97)" : "rgba(255,255,255,0.97)";
-  const textPrimary = isDark ? "#EAECE9" : "#111110";
-  const textSecondary = isDark ? "rgba(234,236,233,.50)" : "rgba(0,0,0,.45)";
-  const borderColor = isDark ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.08)";
-  const cardBg = isDark ? "#1F2A2E" : "#ffffff";
-  const accent = isDark ? "#6E7F77" : "#214E4F";
+  const bg = isDark ? "rgba(11,18,32,0.96)" : "rgba(255,255,255,0.97)";
+  const textPrimary = isDark ? "#EAF1F8" : "#111110";
+  const textSecondary = isDark ? "rgba(218,229,240,.76)" : "rgba(0,0,0,.55)";
+  const borderColor = isDark ? "rgba(180,198,218,.14)" : "rgba(0,0,0,.08)";
+  const cardBg = isDark ? "#142338" : "#ffffff";
+  const accent = isDark ? "#5BD6C2" : "#146C63";
 
   useEffect(() => {
     getCurrentUser()
@@ -154,12 +155,12 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
   const isAdminUser = user?.email === ADMIN_EMAIL;
 
   const dropdownItems = [
-    { href: "/dashboard", icon: "👤", label: safeLang === "ar" ? "حسابي" : "My account" },
-    { href: "/chat",      icon: "💬", label: safeLang === "ar" ? "رسائلي" : "My messages" },
-    { href: "/workshops", icon: "🔍", label: safeLang === "ar" ? "تصفح الورش" : "Browse workshops" },
-    { href: "/diagnose",  icon: "🔧", label: safeLang === "ar" ? "تشخيص مشكلة" : "Diagnose problem" },
-    { href: "/list-shop", icon: "🏪", label: safeLang === "ar" ? "سجّل ورشتك" : "List your shop" },
-    ...(isAdminUser ? [{ href: "/admin", icon: "⚙️", label: "Admin panel" }] : []),
+    { href: "/dashboard", icon: "", label: safeLang === "ar" ? "حسابي" : "My account" },
+    { href: "/chat",      icon: "", label: safeLang === "ar" ? "رسائلي" : "My messages" },
+    { href: "/workshops", icon: "", label: safeLang === "ar" ? "تصفح الورش" : "Browse workshops" },
+    { href: "/diagnose",  icon: "", label: safeLang === "ar" ? "تشخيص مشكلة" : "Diagnose problem" },
+    { href: "/list-shop", icon: "", label: safeLang === "ar" ? "سجّل ورشتك" : "List your shop" },
+    ...(isAdminUser ? [{ href: "/admin", icon: "", label: "Admin panel" }] : []),
   ];
 
   return (
@@ -218,7 +219,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
             {safeLang === "ar" ? "EN" : "عربي"}
           </button>
           <button onClick={onToggleTheme} className="warsha-desktop-nav" style={{ width: 32, height: 32, borderRadius: 8, background: "transparent", border: `1px solid ${borderColor}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>
-            {isDark ? "☀️" : "🌙"}
+            <ThemeIcon theme={theme} />
           </button>
 
           {/* User — desktop only */}
@@ -258,11 +259,11 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
                       </div>
                       {dropdownItems.map(item => (
                         <Link key={item.href} href={item.href} onClick={() => setDropdownOpen(false)}
-                          style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", fontSize: 13, color: textSecondary, borderBottom: `1px solid ${borderColor}`, transition: "all .12s" }}
+                          style={{ display: "flex", alignItems: "center", padding: "10px 16px", fontSize: 13, color: textSecondary, borderBottom: `1px solid ${borderColor}`, transition: "all .12s" }}
                           onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.background = isDark ? "rgba(33,78,79,.15)" : "rgba(33,78,79,.07)"; (e.currentTarget as HTMLAnchorElement).style.color = accent; }}
                           onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.background = "transparent"; (e.currentTarget as HTMLAnchorElement).style.color = textSecondary; }}
                         >
-                          <span style={{ fontSize: 15 }}>{item.icon}</span> {item.label}
+                          {item.label}
                         </Link>
                       ))}
                       <button onClick={handleLogout} disabled={loggingOut}
@@ -270,7 +271,6 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
                         onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.background = "rgba(239,68,68,.07)"}
                         onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.background = "transparent"}
                       >
-                        <span>🚪</span>
                         {loggingOut ? (safeLang === "ar" ? "جاري الخروج..." : "Signing out...") : (safeLang === "ar" ? "تسجيل الخروج" : "Sign out")}
                       </button>
                     </div>
@@ -342,7 +342,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
                 {safeLang === "ar" ? "English" : "عربي"}
               </button>
               <button onClick={onToggleTheme} style={{ flex: 1, padding: "11px 0", borderRadius: 10, border: `1px solid ${borderColor}`, background: "transparent", fontSize: 14, cursor: "pointer", fontFamily: "inherit", color: textSecondary }}>
-                {isDark ? "☀️ Light" : "🌙 Dark"}
+                {isDark ? (safeLang === "ar" ? "فاتح" : "Light") : (safeLang === "ar" ? "داكن" : "Dark")}
               </button>
             </div>
 

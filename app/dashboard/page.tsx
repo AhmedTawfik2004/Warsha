@@ -601,7 +601,7 @@ export default function DashboardPage() {
                   }}
                 >
                   <span>
-                    {isShop ? "🔧" : "🚗"}
+                    {isShop ? "" : ""}
                   </span>
 
                   {isShop
@@ -705,22 +705,6 @@ export default function DashboardPage() {
                 {tr.quickActions}
               </p>
 
-              <span
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 9,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: "var(--accent-muted)",
-                  border: "1px solid var(--accent-border)",
-                  color: "var(--accent)",
-                  fontSize: 14,
-                }}
-              >
-                ↗
-              </span>
             </div>
 
             <div
@@ -743,7 +727,7 @@ export default function DashboardPage() {
                 },
                 {
                   href: "/services",
-                  icon: "⚙",
+                  icon: "",
                   label: tr.services,
                 },
                 {
@@ -792,7 +776,7 @@ export default function DashboardPage() {
                       fontWeight: 700,
                     }}
                   >
-                    {item.icon}
+                    {item.icon || item.label[0]}
                   </span>
 
                   <span>{item.label}</span>
@@ -874,14 +858,14 @@ export default function DashboardPage() {
                 {
                   label: tr.emailLbl,
                   value: user.email,
-                  icon: "✉",
+                  icon: "",
                 },
                 {
                   label: tr.roleLbl,
                   value: isShop
                     ? tr.shopRole
                     : tr.carRole,
-                  icon: isShop ? "🔧" : "🚗",
+                  icon: isShop ? "" : "",
                 },
                 {
                   label: tr.since,
@@ -931,7 +915,7 @@ export default function DashboardPage() {
                         fontSize: 13,
                       }}
                     >
-                      {row.icon}
+                      {row.icon || row.label[0]}
                     </span>
 
                     <span
@@ -1071,26 +1055,6 @@ export default function DashboardPage() {
               textAlign: "center",
             }}
           >
-            <div
-              style={{
-                width: 50,
-                height: 50,
-                margin: "0 auto 14px",
-                borderRadius: 14,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background:
-                  "var(--accent-muted)",
-                border:
-                  "1px solid var(--accent-border)",
-                color: "var(--accent)",
-                fontSize: 21,
-              }}
-            >
-              ★
-            </div>
-
             <p
               style={{
                 margin: "0 0 7px",
