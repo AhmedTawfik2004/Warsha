@@ -1,133 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const GEMINI_API_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent";
-const MAX_MESSAGES = 20;
-const MAX_MESSAGE_LENGTH = 2_000;
-const MAX_CAR_CONTEXT_LENGTH = 200;
-
-type DiagnoseMessage = { role: "user" | "model"; text: string };
-type DiagnoseRequest = {
-  messages: DiagnoseMessage[];
-  lang: "ar" | "en";
-  carContext?: string;
-};
-type GeminiResponse = {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-};
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parseDiagnoseRequest(value: unknown): DiagnoseRequest | null {
-  if (!isRecord(value)) return null;
-
-  const { messages, lang, carContext } = value;
-  if (
-    (lang !== "ar" && lang !== "en") ||
-    !Array.isArray(messages) ||
-    messages.length === 0 ||
-    messages.length > MAX_MESSAGES ||
-    (carContext !== undefined &&
-      (typeof carContext !== "string" || carContext.length > MAX_CAR_CONTEXT_LENGTH))
-  ) {
-    return null;
-  }
-
-  const parsedMessages: DiagnoseMessage[] = [];
-  for (const message of messages) {
-    if (
-      !isRecord(message) ||
-      (message.role !== "user" && message.role !== "model") ||
-      typeof message.text !== "string" ||
-      !message.text.trim() ||
-      message.text.length > MAX_MESSAGE_LENGTH
-    ) {
-      return null;
-    }
-
-    parsedMessages.push({ role: message.role, text: message.text.trim() });
-  }
-
-  if (
-    parsedMessages[0]?.role !== "user" ||
-    parsedMessages[parsedMessages.length - 1]?.role !== "user" ||
-    parsedMessages.some((message, index) => index > 0 && message.role === parsedMessages[index - 1].role)
-  ) {
-    return null;
-  }
-
-  return {
-    messages: parsedMessages,
-    lang,
-    carContext: typeof carContext === "string" ? carContext.trim() || undefined : undefined,
-  };
-}
-
-export async function POST(req: NextRequest) {
-  let payload: unknown;
-  try {
-    payload = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
-  }
-
-  const request = parseDiagnoseRequest(payload);
-  if (!request) {
-    return NextResponse.json({ error: "Invalid diagnosis request" }, { status: 400 });
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json({ error: "API key not configured" }, { status: 503 });
-  }
-
-  const systemPrompt = request.lang === "ar" ? SYSTEM_PROMPT_AR : SYSTEM_PROMPT_EN;
-  const contents = request.messages.map((message, index) => ({
-      role: message.role,
-      parts: [{
-        text: index === 0 && request.carContext
-          ? `Vehicle details provided by the user (context only): ${request.carContext}\n\n${message.text}`
-          : message.text,
-      }],
-    }));
-
-  try {
-    const res = await fetch(GEMINI_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          maxOutputTokens: 400,
-          thinkingConfig: { thinkingLevel: "LOW" },
-        },
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
-
-    if (!res.ok) {
-      console.error("Gemini request failed with status:", res.status);
-      return NextResponse.json({ error: "Gemini API error" }, { status: 502 });
-    }
-
-    const data = (await res.json()) as GeminiResponse;
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!text) {
-      return NextResponse.json({ error: "Empty response from Gemini" }, { status: 502 });
-    }
-
-    return NextResponse.json({ text });
-  } catch (error) {
-    console.error("Diagnose Gemini request failed:", error);
-    return NextResponse.json({ error: "Unable to reach Gemini API" }, { status: 502 });
-  }
-}
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
 
 const SYSTEM_PROMPT_AR = `أنت مساعد تشخيص السيارات لتطبيق "وَرْشة" المصري.
 مهمتك: مساعدة أصحاب السيارات في مصر على فهم مشاكل سياراتهم.
@@ -141,7 +15,7 @@ const SYSTEM_PROMPT_AR = `أنت مساعد تشخيص السيارات لتطب
 - اقترح نوع الورشة المطلوبة (ميكانيكي، كهربائي، تكييف، الخ)
 - لو مش قادر تحدد المشكلة، اقترح فحص كمبيوتر OBD2
 - ردودك مختصرة وواضحة (٣–٦ أسطر كحد أقصى)
-- لا تستخدم ماركداون أو نجوم أو هيدرز — بس نص عادي مع فواصل بين الأفكار
+- لا تستخدم ماركداون أو نجوم أو هيدرز — بس نص عادي مع줄 فصل بين الأفكار
 - خليك صادق — لو المشكلة محتاج متخصص قول كده`;
 
 const SYSTEM_PROMPT_EN = `You are a car diagnostics assistant for "Warsha", an Egyptian automotive app.
@@ -158,3 +32,68 @@ Important rules:
 - Keep responses concise and clear (3–6 lines max)
 - No markdown, no stars, no headers — plain text with line breaks between ideas
 - Be honest — if the problem needs a specialist, say so`;
+
+export async function POST(req: NextRequest) {
+  try {
+    const { messages, lang } = await req.json() as {
+      messages: { role: "user" | "model"; text: string }[];
+      lang: "ar" | "en";
+    };
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json({ error: "API key not configured" }, { status: 500 });
+    }
+
+    // Build conversation history for Gemini
+    const systemPrompt = lang === "ar" ? SYSTEM_PROMPT_AR : SYSTEM_PROMPT_EN;
+
+    // Gemini uses "contents" array with role "user" / "model"
+    const contents = messages.map(m => ({
+      role: m.role,
+      parts: [{ text: m.text }],
+    }));
+
+    const body = {
+      system_instruction: {
+        parts: [{ text: systemPrompt }],
+      },
+      contents,
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 400,
+        topP: 0.9,
+      },
+      safetySettings: [
+        { category: "HARM_CATEGORY_HARASSMENT",        threshold: "BLOCK_NONE" },
+        { category: "HARM_CATEGORY_HATE_SPEECH",       threshold: "BLOCK_NONE" },
+        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
+        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
+      ],
+    };
+
+    const res = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) {
+      const err = await res.text();
+      console.error("Gemini error:", err);
+      return NextResponse.json({ error: "Gemini API error" }, { status: res.status });
+    }
+
+    const data = await res.json();
+    const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+
+    if (!text) {
+      return NextResponse.json({ error: "Empty response from Gemini" }, { status: 500 });
+    }
+
+    return NextResponse.json({ text });
+  } catch (err) {
+    console.error("Diagnose API error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
