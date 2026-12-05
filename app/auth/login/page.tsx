@@ -52,7 +52,7 @@ export default function LoginPage() {
     <div dir={dir} style={{ minHeight:"100vh", background:"var(--bg)", display:"flex", flexDirection:"column" }}>
       <nav style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 24px", height:"var(--nav-h)", borderBottom:"1px solid var(--border)", background:"var(--bg)" }}>
         <Link href="/" style={{ display:"flex", alignItems:"center", gap:8, textDecoration:"none" }}>
-          <div style={{ width:28, height:28, borderRadius:8, background:"var(--accent)", color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontSize:13 }}>W</div>
+          <div style={{ width:28, height:28, borderRadius:8, background:"var(--accent)", color:"var(--text-inverse)", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontSize:13 }}>W</div>
           <span style={{ fontWeight:700, fontSize:16, color:"var(--text-primary)" }}>{lang==="ar"?"ورشة":"Warsha"}</span>
         </Link>
         <div style={{ display:"flex", gap:8 }}>
@@ -64,7 +64,7 @@ export default function LoginPage() {
       <div style={{ flex:1, display:"flex", alignItems:"center", justifyContent:"center", padding:"40px 24px" }}>
         <div style={{ width:"100%", maxWidth:400, background:"var(--bg-card)", border:"1px solid var(--border)", borderRadius:"var(--radius-xl)", padding:"36px 32px" }}>
           <div style={{ textAlign:"center", marginBottom:28 }}>
-            <div style={{ width:48, height:48, borderRadius:"var(--radius-md)", background:"var(--accent)", color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontSize:20, margin:"0 auto 16px" }}>W</div>
+            <div style={{ width:48, height:48, borderRadius:"var(--radius-md)", background:"var(--accent)", color:"var(--text-inverse)", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontSize:20, margin:"0 auto 16px" }}>W</div>
             <h1 style={{ fontSize:20, fontWeight:800, color:"var(--text-primary)", margin:"0 0 4px" }}>{tr.title}</h1>
             <p style={{ fontSize:13, color:"var(--text-tertiary)", margin:0 }}>{tr.sub}</p>
           </div>

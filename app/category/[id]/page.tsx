@@ -5,14 +5,16 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import Navbar from "../../components/Navbar";
 import RatingStars from "../../components/RatingStars";
-import { t, CATEGORIES, SHOPS, type Lang } from "../../lib/translations";
+import ShopMark from "../../components/ShopMark";
+import useDirectoryShops, { getDirectoryChatHref, getDirectoryShopHref } from "../../lib/useDirectoryShops";
+import { t, CATEGORIES, type Lang } from "../../lib/translations";
 
 function useThemeAndLang() {
-  const [theme, setTheme] = useState<"dark" | "light">("light");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [lang, setLang] = useState<Lang>("ar");
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    const th = (localStorage.getItem("warsha-theme") as "dark" | "light") || "light";
+    const th = (localStorage.getItem("warsha-theme") as "dark" | "light") || "dark";
     const ln = (localStorage.getItem("warsha-lang") as Lang) || "ar";
     setTheme(th); setLang(ln); setMounted(true);
   }, []);
@@ -38,18 +40,22 @@ function hexRgb(hex: string) {
 export default function CategoryPage() {
   const params = useParams();
   const categoryId = params?.id as string;
+  const { shops, isLoading: shopsLoading } = useDirectoryShops();
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
   const tr = t[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
 
-  const bg = isDark ? "#0f0f0e" : "#ffffff";
-  const bgSecondary = isDark ? "#161614" : "#f7f7f5";
-  const textPrimary = isDark ? "#ffffff" : "#111110";
-  const textSecondary = isDark ? "rgba(255,255,255,.55)" : "rgba(0,0,0,.5)";
-  const textTertiary = isDark ? "rgba(255,255,255,.35)" : "rgba(0,0,0,.35)";
-  const borderColor = isDark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.08)";
-  const cardBg = isDark ? "#1a1a18" : "#ffffff";
+  const bg = isDark ? "#0D1712" : "#ffffff";
+  const bgSecondary = isDark ? "#14211A" : "#f7f7f5";
+  const textPrimary = isDark ? "#EAF1F8" : "#111110";
+  const textSecondary = isDark ? "#A9B8C8" : "rgba(0,0,0,.5)";
+  const textTertiary = isDark ? "#8A9CAF" : "rgba(0,0,0,.42)";
+  const borderColor = isDark ? "rgba(180,198,218,.12)" : "rgba(0,0,0,.08)";
+  const cardBg = isDark ? "#192920" : "#ffffff";
+  const brandAccent = isDark ? "#60D394" : "#146C63";
+  const brandAccentMuted = isDark ? "rgba(96,211,148,.12)" : "rgba(20,108,99,.08)";
+  const brandAccentBorder = isDark ? "rgba(96,211,148,.28)" : "rgba(20,108,99,.2)";
 
   if (!mounted) return null;
 
@@ -61,7 +67,7 @@ export default function CategoryPage() {
           <p style={{ fontSize: 18, fontWeight: 700, color: textPrimary, marginBottom: 12 }}>
             {lang === "ar" ? "القسم غير موجود" : "Category not found"}
           </p>
-          <Link href="/" style={{ display: "inline-block", padding: "10px 20px", background: "#E8730A", color: "#fff", borderRadius: 10, fontSize: 13, textDecoration: "none", fontWeight: 700 }}>
+          <Link href="/" style={{ display: "inline-block", padding: "10px 20px", background: brandAccent, color: isDark ? "#0B1710" : "#fff", borderRadius: 10, fontSize: 13, textDecoration: "none", fontWeight: 700 }}>
             {tr.backToHome}
           </Link>
         </div>
@@ -70,7 +76,7 @@ export default function CategoryPage() {
   }
 
   const rgb = hexRgb(category.accent);
-  const filteredShops = SHOPS.filter(s => s.category === category.id);
+  const filteredShops = shops.filter(s => s.category === category.id);
 
   return (
     <div dir={dir} style={{ minHeight: "100vh", background: bg, color: textPrimary, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
@@ -80,7 +86,7 @@ export default function CategoryPage() {
       <section style={{ padding: "32px 20px 24px", background: bgSecondary, borderBottom: `1px solid ${borderColor}` }}>
         <div style={{ maxWidth: 1040, margin: "0 auto" }}>
           <Link href="/workshops" style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13, color: textTertiary, textDecoration: "none", marginBottom: 14, fontWeight: 500 }}
-            onMouseEnter={e => (e.currentTarget.style.color = "#E8730A")}
+            onMouseEnter={e => (e.currentTarget.style.color = brandAccent)}
             onMouseLeave={e => (e.currentTarget.style.color = textTertiary)}
           >
             {dir === "rtl" ? "→" : "←"} {lang === "ar" ? "كل الورش" : "All workshops"}
@@ -104,14 +110,18 @@ export default function CategoryPage() {
       {/* Shop list */}
       <section style={{ padding: "20px 20px 80px" }}>
         <div style={{ maxWidth: 1040, margin: "0 auto" }}>
-          {filteredShops.length === 0 ? (
+          {filteredShops.length === 0 && shopsLoading ? (
+            <div style={{ padding: "48px 24px", textAlign: "center", borderRadius: 16, background: cardBg, border: `1px solid ${borderColor}`, color: textTertiary, fontSize: 14 }}>
+              {lang === "ar" ? "جارٍ تحميل الورش..." : "Loading workshops..."}
+            </div>
+          ) : filteredShops.length === 0 ? (
             <div style={{ padding: "48px 24px", textAlign: "center", borderRadius: 16, background: cardBg, border: `1px solid ${borderColor}`, color: textTertiary, fontSize: 14 }}>
               {tr.noShopsYet}
             </div>
           ) : (
             <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
               {filteredShops.map(shop => (
-                <div key={shop.id} style={{
+                <div key={shop.directoryKey} style={{
                   background: cardBg, borderRadius: 16, border: `1px solid ${borderColor}`,
                   padding: 18, transition: "all .18s", position: "relative",
                 }}
@@ -119,13 +129,16 @@ export default function CategoryPage() {
                   onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.boxShadow = "none"; (e.currentTarget as HTMLDivElement).style.transform = "translateY(0)"; }}
                 >
                   {shop.rating >= 4.8 && (
-                    <span style={{ position: "absolute", top: 14, [dir === "rtl" ? "left" : "right"]: 14, fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 99, background: "rgba(232,115,10,.1)", color: "#E8730A", border: "1px solid rgba(232,115,10,.2)" }}>
+                    <span style={{ position: "absolute", top: 14, [dir === "rtl" ? "left" : "right"]: 14, fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 99, background: brandAccentMuted, color: brandAccent, border: `1px solid ${brandAccentBorder}` }}>
                       {tr.topRated}
                     </span>
                   )}
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: textPrimary, marginBottom: 2 }}>{shop.name}</div>
-                    <div style={{ fontSize: 12, color: textTertiary }}> {shop.area[lang]}</div>
+                  <div style={{ display:"flex", alignItems:"center", gap:11, marginBottom:10 }}>
+                    <ShopMark name={shop.name} accent={category.accent} logoUrl={shop.logo_url} size={42} />
+                    <div style={{ minWidth:0 }}>
+                      <div style={{ fontSize: 15, fontWeight: 700, color: textPrimary, marginBottom: 2 }}>{shop.name}</div>
+                      <div style={{ fontSize: 12, color: textTertiary }}> {shop.area[lang]}</div>
+                    </div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>
                     <RatingStars rating={shop.rating} size={11} emptyColor={isDark ? "rgba(255,255,255,.15)" : "rgba(0,0,0,.12)"} />
@@ -138,14 +151,14 @@ export default function CategoryPage() {
                     ))}
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
-                    <Link href={`/chat?shop=${shop.id}`} style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: "#E8730A", color: "#fff", fontSize: 13, fontWeight: 700, textDecoration: "none", textAlign: "center", display: "block" }}
-                      onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.background = "#C85E00"}
-                      onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.background = "#E8730A"}
+                    <Link href={getDirectoryChatHref(shop)} style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: brandAccent, color: isDark ? "#0B1710" : "#fff", fontSize: 13, fontWeight: 700, textDecoration: "none", textAlign: "center", display: "block" }}
+                      onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.background = isDark ? "#82E4AC" : "#0F554F"}
+                      onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.background = brandAccent}
                     >
                        {lang === "ar" ? "تواصل" : "Message"}
                     </Link>
-                    <Link href={`/shop/${shop.id}`} style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: "transparent", border: `1px solid ${borderColor}`, color: textSecondary, fontSize: 13, fontWeight: 600, textDecoration: "none", textAlign: "center", display: "block", transition: "all .15s" }}
-                      onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = "#E8730A"; (e.currentTarget as HTMLAnchorElement).style.color = "#E8730A"; }}
+                    <Link href={getDirectoryShopHref(shop)} style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: "transparent", border: `1px solid ${borderColor}`, color: textSecondary, fontSize: 13, fontWeight: 600, textDecoration: "none", textAlign: "center", display: "block", transition: "all .15s" }}
+                      onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = brandAccent; (e.currentTarget as HTMLAnchorElement).style.color = brandAccent; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = borderColor; (e.currentTarget as HTMLAnchorElement).style.color = textSecondary; }}
                     >
                       {tr.btnView}

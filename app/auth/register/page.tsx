@@ -55,7 +55,7 @@ export default function RegisterPage() {
     <div dir={dir} style={{ minHeight:"100vh", background:"var(--bg)" }}>
       <nav style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 24px", height:"var(--nav-h)", borderBottom:"1px solid var(--border)", background:"var(--bg)" }}>
         <Link href="/" style={{ display:"flex", alignItems:"center", gap:8, textDecoration:"none" }}>
-          <div style={{ width:28, height:28, borderRadius:8, background:"var(--accent)", color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontSize:13 }}>W</div>
+          <div style={{ width:28, height:28, borderRadius:8, background:"var(--accent)", color:"var(--text-inverse)", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontSize:13 }}>W</div>
           <span style={{ fontWeight:700, fontSize:16, color:"var(--text-primary)" }}>{lang==="ar"?"ورشة":"Warsha"}</span>
         </Link>
         <div style={{ display:"flex", gap:8 }}>

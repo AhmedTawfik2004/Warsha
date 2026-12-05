@@ -1,102 +1,113 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { getCurrentUser, isAdmin, createClient } from "../lib/supabase";
+import ShopMark from "../components/ShopMark";
+import useDirectoryShops, { toDirectoryShop, type DirectoryShop } from "../lib/useDirectoryShops";
 
 const ADMIN_EMAIL = "tkelite2004@gmail.com";
 type Tab = "overview" | "users" | "shops" | "messages" | "requests";
+type RequestView = "pending" | "processed";
 
-async function adminGetAllUsers() {
+type AdminUserRow = {
+  id: string;
+  role: string | null;
+  full_name: string | null;
+  phone: string | null;
+  created_at: string;
+  shop_id: number | null;
+  email: string;
+  last_sign_in_at: string | null;
+};
+
+type AdminConversationRow = {
+  id: number;
+  shop_name?: string | null;
+  shop_id: number;
+  last_message?: string | null;
+  updated_at?: string | null;
+};
+
+type ShopRequestRow = {
+  id: number;
+  name: string;
+  owner: string | null;
+  phone: string | null;
+  area: string | null;
+  category: string | null;
+  description: string | null;
+  status: string;
+  rejected_reason: string | null;
+  user_id: string | null;
+  created_at: string;
+};
+
+async function adminGetAllUsers(): Promise<AdminUserRow[]> {
   const s = createClient();
-  const { data } = await s
-    .from("admin_users_view")
-    .select("*")
-    .order("created_at", { ascending: false });
-  return data ?? [];
+  const { data, error } = await s.rpc("admin_get_users");
+  if (error) throw error;
+  return (data ?? []) as AdminUserRow[];
 }
 
-async function adminGetAllShops() {
+async function adminGetAllConversations(): Promise<AdminConversationRow[]> {
   const s = createClient();
-  const { data } = await s.from("shops").select("*").order("id");
-  return data ?? [];
-}
-
-async function adminGetAllConversations() {
-  const s = createClient();
-  const { data } = await s
+  const { data, error } = await s
     .from("conversations")
     .select("*")
     .order("updated_at", { ascending: false });
-  return data ?? [];
+  if (error) throw error;
+  return (data ?? []) as AdminConversationRow[];
 }
 
-async function adminGetAllRequests() {
+async function adminGetAllRequests(): Promise<ShopRequestRow[]> {
   const s = createClient();
-  const { data } = await s
+  const { data, error } = await s
     .from("shop_requests")
     .select("*")
     .order("created_at", { ascending: false });
-  return data ?? [];
+  if (error) throw error;
+  return (data ?? []) as ShopRequestRow[];
 }
 
-async function approveRequest(req: any) {
+async function approveRequest(req: ShopRequestRow): Promise<DirectoryShop> {
   const s = createClient();
-
-  // 1. Insert into shops table — only columns that actually exist
-  const { data: newShop, error: shopError } = await s
-    .from("shops")
-    .insert({
-      name: req.name,
-      phone: req.phone ?? null,
-      area_en: req.area ?? null,
-      category_id: req.category ?? null,
-      rating: 0,
-    })
-    .select()
-    .single();
-
-  if (shopError) throw new Error("Failed to create shop: " + shopError.message);
-
-  // 2. Link shop to the user's profile if user_id exists
-  if (req.user_id) {
-    await s
-      .from("profiles")
-      .update({ shop_id: newShop.id, role: "shop_owner" })
-      .eq("id", req.user_id);
+  const { data, error } = await s.rpc("approve_shop_request", { request_id: req.id });
+  if (error) throw error;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Approval completed without returning the created shop");
   }
-
-  // 3. Mark request as approved
-  const { error: updateError } = await s
-    .from("shop_requests")
-    .update({ status: "approved" })
-    .eq("id", req.id);
-
-  if (updateError) throw new Error("Failed to update request: " + updateError.message);
+  return toDirectoryShop(data);
 }
 
 async function rejectRequest(id: number, reason: string) {
   const s = createClient();
-  const { error } = await s
-    .from("shop_requests")
-    .update({ status: "rejected", rejected_reason: reason })
-    .eq("id", id);
-  if (error) throw new Error("Failed to reject request: " + error.message);
+  const { error } = await s.rpc("reject_shop_request", { request_id: id, reason });
+  if (error) throw error;
 }
 
 export default function AdminPage() {
-  const [user, setUser] = useState<any>(null);
+  const { shops: directoryShops } = useDirectoryShops();
+  const [shopOverrides, setShopOverrides] = useState<Record<string, DirectoryShop>>({});
+  const shopsByKey = new Map(directoryShops.map(shop => [shop.directoryKey, shop]));
+  for (const shop of Object.values(shopOverrides)) shopsByKey.set(shop.directoryKey, shop);
+  const shops = Array.from(shopsByKey.values());
+  const [user, setUser] = useState<Awaited<ReturnType<typeof getCurrentUser>>>(null);
   const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("overview");
-  const [users, setUsers] = useState<any[]>([]);
-  const [shops, setShops] = useState<any[]>([]);
-  const [convs, setConvs] = useState<any[]>([]);
-  const [requests, setRequests] = useState<any[]>([]);
+  const [requestView, setRequestView] = useState<RequestView>("pending");
+  const [shopSearch, setShopSearch] = useState("");
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [convs, setConvs] = useState<AdminConversationRow[]>([]);
+  const [requests, setRequests] = useState<ShopRequestRow[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [imageLoadingShopKey, setImageLoadingShopKey] = useState<string | null>(null);
   const [rejectModal, setRejectModal] = useState<{ id: number; name: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const showToast = (msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -113,23 +124,45 @@ export default function AdminPage() {
       }
       setAuthorized(true);
       setDataLoading(true);
-      const [u2, s2, c2, r2] = await Promise.all([
-        adminGetAllUsers(), adminGetAllShops(), adminGetAllConversations(), adminGetAllRequests(),
-      ]);
-      setUsers(u2); setShops(s2); setConvs(c2); setRequests(r2);
-      setDataLoading(false); setLoading(false);
+      try {
+        const results = await Promise.allSettled([
+          adminGetAllUsers(), adminGetAllConversations(), adminGetAllRequests(),
+        ]);
+        const errors: string[] = [];
+        const [userResult, conversationResult, requestResult] = results;
+        if (userResult.status === "fulfilled") setUsers(userResult.value);
+        else errors.push(String(userResult.reason));
+        if (conversationResult.status === "fulfilled") setConvs(conversationResult.value);
+        else errors.push(String(conversationResult.reason));
+        if (requestResult.status === "fulfilled") setRequests(requestResult.value);
+        else errors.push(String(requestResult.reason));
+        for (const result of results) {
+          if (result.status === "rejected") console.error("Admin data loading failed:", result.reason);
+        }
+        setLoadError(errors.length ? errors.join("; ") : null);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error("Admin data loading failed:", error);
+        setLoadError(message);
+      } finally {
+        setDataLoading(false);
+        setLoading(false);
+      }
     });
   }, []);
 
-  const handleApprove = async (req: any) => {
+  const handleApprove = async (req: ShopRequestRow) => {
     setActionLoading(req.id);
     try {
-      await approveRequest(req);
-      // Remove from list immediately after approval
-      setRequests(prev => prev.filter(r => r.id !== req.id));
+      const newShop = await approveRequest(req);
+      setShopOverrides(prev => ({ ...prev, [newShop.directoryKey]: newShop }));
+      setRequests(prev => prev.map(r => r.id === req.id ? { ...r, status: "approved" } : r));
+      if (req.user_id) {
+        setUsers(prev => prev.map(u => u.id === req.user_id ? { ...u, role: "shop_owner", shop_id: newShop.id } : u));
+      }
       showToast(`✓ "${req.name}" approved and added to shops`);
-    } catch (e: any) {
-      showToast(e.message, false);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : String(error), false);
     } finally {
       setActionLoading(null);
     }
@@ -141,11 +174,12 @@ export default function AdminPage() {
     const modalRef = rejectModal; // capture before clearing
     try {
       await rejectRequest(modalRef.id, rejectReason);
-      // Remove from list immediately after rejection
-      setRequests(prev => prev.filter(r => r.id !== modalRef.id));
+      setRequests(prev => prev.map(r => r.id === modalRef.id
+        ? { ...r, status: "rejected", rejected_reason: rejectReason }
+        : r));
       showToast(`✗ "${modalRef.name}" rejected`);
-    } catch (e: any) {
-      showToast(e.message, false);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : String(error), false);
     } finally {
       setActionLoading(null);
       setRejectModal(null);
@@ -153,36 +187,97 @@ export default function AdminPage() {
     }
   };
 
+  const uploadShopImage = async (shop: DirectoryShop, kind: "logo" | "photo", file: File) => {
+    if (!file.type.startsWith("image/")) {
+      showToast("Choose an image file", false);
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      showToast("Images must be 8 MB or smaller", false);
+      return;
+    }
+
+    setImageLoadingShopKey(shop.directoryKey);
+    try {
+      const client = createClient();
+      const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const objectPath = `${shop.source}-${shop.id}/${kind}-${Date.now()}.${extension}`;
+      const { error: uploadError } = await client.storage
+        .from("shop-media")
+        .upload(objectPath, file, { contentType: file.type });
+      if (uploadError) throw uploadError;
+
+      const imageUrl = client.storage.from("shop-media").getPublicUrl(objectPath).data.publicUrl;
+      const currentPhotos = shop.photos;
+      const updatedShop = kind === "logo"
+        ? { ...shop, logo_url: imageUrl }
+        : { ...shop, photos: [...currentPhotos, imageUrl] };
+      try {
+        if (shop.source === "database") {
+          const update = kind === "logo"
+            ? { logo_url: imageUrl }
+            : { photos: updatedShop.photos };
+          const { error } = await client.from("shops").update(update).eq("id", shop.id);
+          if (error) throw error;
+        } else {
+          const { error } = await client.from("shop_media").upsert({
+            directory_key: shop.directoryKey,
+            logo_url: updatedShop.logo_url,
+            photos: updatedShop.photos,
+          }, { onConflict: "directory_key" });
+          if (error) throw error;
+        }
+      } catch (error) {
+        const { error: cleanupError } = await client.storage.from("shop-media").remove([objectPath]);
+        if (cleanupError) console.error("Failed to clean up an unused shop image:", cleanupError);
+        throw error;
+      }
+
+      setShopOverrides(prev => ({ ...prev, [shop.directoryKey]: updatedShop }));
+      showToast(kind === "logo" ? "Shop logo updated" : "Shop photo added");
+    } catch (error) {
+      console.error("Shop image upload failed:", error);
+      showToast(error instanceof Error ? error.message : String(error), false);
+    } finally {
+      setImageLoadingShopKey(null);
+    }
+  };
+
   if (loading) return (
-    <div style={{ minHeight:"100vh", background:"#080807", display:"flex", alignItems:"center", justifyContent:"center" }}>
-      <div style={{ width:36, height:36, borderRadius:"50%", border:"3px solid #E8730A", borderTopColor:"transparent", animation:"spin 1s linear infinite" }} />
+    <div style={{ minHeight:"100vh", background:"#0D1712", display:"flex", alignItems:"center", justifyContent:"center" }}>
+      <div style={{ width:36, height:36, borderRadius:"50%", border:"3px solid #60D394", borderTopColor:"transparent", animation:"spin 1s linear infinite" }} />
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
     </div>
   );
 
   if (!authorized) return (
-    <div style={{ minHeight:"100vh", background:"#080807", display:"flex", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:16 }}>
-      <p style={{ color:"#555", fontSize:15, margin:0 }}>Access denied</p>
-      <Link href="/" style={{ color:"#E8730A", fontSize:13, textDecoration:"none" }}>← Go home</Link>
+    <div style={{ minHeight:"100vh", background:"#0D1712", display:"flex", alignItems:"center", justifyContent:"center", flexDirection:"column", gap:16 }}>
+      <p style={{ color:"#94A89A", fontSize:15, margin:0 }}>Access denied</p>
+      <Link href="/" style={{ color:"#60D394", fontSize:13, textDecoration:"none" }}>← Go home</Link>
     </div>
   );
 
   const carOwners = users.filter(u => !u.role || u.role === "car_owner");
   const shopOwners = users.filter(u => u.role === "shop_owner");
   const pendingRequests = requests.filter(r => r.status === "pending");
+  const processedRequests = requests.filter(r => r.status !== "pending");
+  const visibleRequests = requestView === "pending" ? pendingRequests : processedRequests;
+  const filteredShops = shops.filter(shop =>
+    `${shop.name} ${shop.area.en} ${shop.area.ar}`.toLocaleLowerCase().includes(shopSearch.trim().toLocaleLowerCase())
+  );
 
-  const statCard = (val: string|number, lbl: string, color="#E8730A") => (
-    <div key={lbl} style={{ background:"#111110", border:"1px solid #1e1e1c", borderRadius:16, padding:"22px 24px" }}>
+  const statCard = (val: string|number, lbl: string, color="#60D394") => (
+    <div key={lbl} style={{ background:"#192920", border:"1px solid #304438", borderRadius:16, padding:"22px 24px" }}>
       <div style={{ fontSize:32, fontWeight:900, color, letterSpacing:"-0.02em" }}>{val}</div>
-      <div style={{ fontSize:12, color:"#666", marginTop:6, fontWeight:600 }}>{lbl}</div>
+      <div style={{ fontSize:12, color:"#94A89A", marginTop:6, fontWeight:600 }}>{lbl}</div>
     </div>
   );
 
   const TH = ({ children }: { children: React.ReactNode }) => (
-    <th style={{ textAlign:"left", padding:"11px 16px", fontSize:11, fontWeight:700, color:"#555", textTransform:"uppercase", letterSpacing:".06em", borderBottom:"1px solid #1e1e1c", whiteSpace:"nowrap" }}>{children}</th>
+    <th style={{ textAlign:"left", padding:"11px 16px", fontSize:11, fontWeight:700, color:"#9AB0A0", textTransform:"uppercase", letterSpacing:".06em", borderBottom:"1px solid #304438", whiteSpace:"nowrap" }}>{children}</th>
   );
   const TD = ({ children, muted=false }: { children: React.ReactNode; muted?: boolean }) => (
-    <td style={{ padding:"12px 16px", fontSize:13, color:muted?"#555":"#bbb", borderBottom:"1px solid #161614" }}>{children}</td>
+    <td style={{ padding:"12px 16px", fontSize:13, color:muted?"#9AB0A0":"#E5EFE7", borderBottom:"1px solid #293B30" }}>{children}</td>
   );
 
   const roleBadge = (role: string) => (
@@ -210,7 +305,7 @@ export default function AdminPage() {
   };
 
   return (
-    <div style={{ minHeight:"100vh", background:"#080807", color:"#bbb", fontFamily:"-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
+    <div style={{ minHeight:"100vh", background:"#0D1712", color:"#E5EFE7", fontFamily:"-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
 
       {/* Toast */}
       {toast && (
@@ -228,24 +323,24 @@ export default function AdminPage() {
           position:"fixed", inset:0, zIndex:200, background:"rgba(0,0,0,.7)",
           display:"flex", alignItems:"center", justifyContent:"center"
         }}>
-          <div style={{ background:"#111110", border:"1px solid #1e1e1c", borderRadius:20, padding:32, width:420, maxWidth:"90vw" }}>
+          <div style={{ background:"#192920", border:"1px solid #304438", borderRadius:20, padding:32, width:420, maxWidth:"90vw" }}>
             <h3 style={{ margin:"0 0 8px", color:"#fff", fontSize:17, fontWeight:800 }}>Reject "{rejectModal.name}"</h3>
-            <p style={{ margin:"0 0 20px", color:"#555", fontSize:13 }}>Optionally provide a reason (visible to admin only for now).</p>
+            <p style={{ margin:"0 0 20px", color:"#B6C7BB", fontSize:13 }}>Optionally provide a reason (visible to admin only for now).</p>
             <textarea
               value={rejectReason}
               onChange={e => setRejectReason(e.target.value)}
               placeholder="Reason (optional)..."
               rows={3}
               style={{
-                width:"100%", background:"#0d0d0c", border:"1px solid #2a2a28",
-                borderRadius:10, padding:"10px 14px", color:"#bbb", fontSize:13,
+                width:"100%", background:"#101D16", border:"1px solid #3A5143",
+                borderRadius:10, padding:"10px 14px", color:"#E5EFE7", fontSize:13,
                 fontFamily:"inherit", resize:"none", outline:"none", boxSizing:"border-box"
               }}
             />
             <div style={{ display:"flex", gap:10, marginTop:20, justifyContent:"flex-end" }}>
               <button onClick={() => { setRejectModal(null); setRejectReason(""); }} style={{
-                padding:"9px 20px", borderRadius:10, border:"1px solid #2a2a28",
-                background:"transparent", color:"#888", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"inherit"
+                padding:"9px 20px", borderRadius:10, border:"1px solid #3A5143",
+                background:"transparent", color:"#B6C7BB", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"inherit"
               }}>Cancel</button>
               <button onClick={handleReject} disabled={actionLoading === rejectModal.id} style={{
                 padding:"9px 20px", borderRadius:10, border:"none",
@@ -259,28 +354,29 @@ export default function AdminPage() {
       )}
 
       {/* Nav */}
-      <nav style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 28px", height:56, borderBottom:"1px solid #141412", background:"#0b0b0a", position:"sticky", top:0, zIndex:50 }}>
+      <nav style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 28px", height:64, borderBottom:"1px solid #304438", background:"#14211A", position:"sticky", top:0, zIndex:50 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-          <div style={{ width:30, height:30, borderRadius:8, background:"#E8730A", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontSize:14, color:"#fff" }}>W</div>
-          <span style={{ fontWeight:800, fontSize:15, color:"#fff" }}>Warsha.eg</span>
-          <span style={{ fontSize:11, color:"#E8730A", fontWeight:700, padding:"2px 10px", borderRadius:99, background:"rgba(232,115,10,.1)", border:"1px solid rgba(232,115,10,.2)" }}>ADMIN</span>
+          <div style={{ padding:"5px 9px", borderRadius:10, background:"rgba(96,211,148,.09)", border:"1px solid rgba(96,211,148,.24)" }}>
+            <Image src="/warsha-logo-en.png" alt="Warsha" width={94} height={32} style={{ display:"block", width:94, height:32, objectFit:"contain", filter:"brightness(0) invert(1)" }} />
+          </div>
+          <span style={{ fontSize:11, color:"#60D394", fontWeight:700, padding:"3px 10px", borderRadius:99, background:"rgba(96,211,148,.12)", border:"1px solid rgba(96,211,148,.28)" }}>ADMIN</span>
         </div>
         <div style={{ display:"flex", alignItems:"center", gap:16 }}>
-          <span style={{ fontSize:12, color:"#555" }}>{user?.email}</span>
-          <Link href="/" style={{ fontSize:12, color:"#E8730A", textDecoration:"none", fontWeight:600 }}>← Back to site</Link>
+          <span style={{ fontSize:12, color:"#94A89A" }}>{user?.email}</span>
+          <Link href="/" style={{ fontSize:12, color:"#60D394", textDecoration:"none", fontWeight:600 }}>← Back to site</Link>
         </div>
       </nav>
 
       <div style={{ maxWidth:1100, margin:"0 auto", padding:"36px 28px" }}>
 
         {/* Tabs */}
-        <div style={{ display:"flex", gap:2, marginBottom:36, borderBottom:"1px solid #1a1a18" }}>
+        <div style={{ display:"flex", gap:2, marginBottom:28, borderBottom:"1px solid #304438", overflowX:"auto" }}>
           {(["overview","users","shops","messages","requests"] as Tab[]).map(t => (
             <button key={t} onClick={() => setTab(t)} style={{
               padding:"10px 20px", fontSize:13, fontWeight:600, fontFamily:"inherit",
               background:"transparent", border:"none", cursor:"pointer",
-              color:tab===t?"#E8730A":"#555",
-              borderBottom:tab===t?"2px solid #E8730A":"2px solid transparent",
+              color:tab===t?"#60D394":"#94A89A",
+              borderBottom:tab===t?"2px solid #60D394":"2px solid transparent",
               marginBottom:-1, textTransform:"capitalize", position:"relative"
             }}>
               {t}
@@ -295,8 +391,14 @@ export default function AdminPage() {
           ))}
         </div>
 
+        {loadError && (
+          <div role="alert" style={{ marginBottom:20, padding:"12px 16px", borderRadius:12, border:"1px solid rgba(239,68,68,.3)", background:"rgba(239,68,68,.08)", color:"#FCA5A5", fontSize:13 }}>
+            Could not load admin data: {loadError}
+          </div>
+        )}
+
         {dataLoading ? (
-          <div style={{ textAlign:"center", padding:"80px 0", color:"#444" }}>Loading data...</div>
+          <div style={{ textAlign:"center", padding:"80px 0", color:"#94A89A" }}>Loading data...</div>
         ) : (
           <>
             {/* OVERVIEW */}
@@ -307,17 +409,17 @@ export default function AdminPage() {
                   {statCard(users.length, "Total users")}
                   {statCard(carOwners.length, "Car owners", "#60A5FA")}
                   {statCard(shopOwners.length, "Shop owners", "#10B981")}
-                  {statCard(shops.length, "Shops in DB", "#8B5CF6")}
+                  {statCard(shops.length, "Shops in directory", "#8B5CF6")}
                   {statCard(convs.length, "Conversations", "#F59E0B")}
                   {statCard(pendingRequests.length, "Pending requests", "#EF4444")}
                 </div>
 
                 <h3 style={{ fontSize:15, fontWeight:700, color:"#fff", margin:"0 0 14px" }}>Latest signups</h3>
-                <div style={{ background:"#111110", border:"1px solid #1e1e1c", borderRadius:14, overflow:"hidden" }}>
+                <div style={{ background:"#192920", border:"1px solid #304438", borderRadius:14, overflow:"hidden" }}>
                   <table style={{ width:"100%", borderCollapse:"collapse" }}>
                     <thead><tr><TH>Name</TH><TH>Email</TH><TH>Role</TH><TH>Phone</TH><TH>Joined</TH><TH>Last seen</TH></tr></thead>
                     <tbody>
-                      {users.slice(0,10).map((u:any) => (
+                      {users.slice(0,10).map(u => (
                         <tr key={u.id}>
                           <TD>{u.full_name || "—"}</TD>
                           <TD>{u.email}</TD>
@@ -337,14 +439,14 @@ export default function AdminPage() {
             {tab==="users" && (
               <div>
                 <h2 style={{ fontSize:20, fontWeight:800, color:"#fff", margin:"0 0 24px" }}>All users ({users.length})</h2>
-                <div style={{ background:"#111110", border:"1px solid #1e1e1c", borderRadius:14, overflow:"hidden" }}>
+                <div style={{ background:"#192920", border:"1px solid #304438", borderRadius:14, overflow:"hidden" }}>
                   <table style={{ width:"100%", borderCollapse:"collapse" }}>
                     <thead><tr><TH>Name</TH><TH>Email</TH><TH>Role</TH><TH>Phone</TH><TH>Joined</TH><TH>Last seen</TH></tr></thead>
                     <tbody>
-                      {users.map((u:any) => (
+                      {users.map(u => (
                         <tr key={u.id}>
                           <TD>{u.full_name || "—"}</TD>
-                          <TD><span style={{ fontSize:12, color:"#888" }}>{u.email}</span></TD>
+                          <TD><span style={{ fontSize:12, color:"#B6C7BB" }}>{u.email}</span></TD>
                           <TD>{roleBadge(u.role ?? "car_owner")}</TD>
                           <TD muted>{u.phone || "—"}</TD>
                           <TD muted>{new Date(u.created_at).toLocaleDateString("en-GB")}</TD>
@@ -361,20 +463,59 @@ export default function AdminPage() {
             {tab==="shops" && (
               <div>
                 <h2 style={{ fontSize:20, fontWeight:800, color:"#fff", margin:"0 0 24px" }}>All shops ({shops.length})</h2>
-                <div style={{ background:"#111110", border:"1px solid #1e1e1c", borderRadius:14, overflow:"hidden" }}>
-                  <table style={{ width:"100%", borderCollapse:"collapse" }}>
-                    <thead><tr><TH>ID</TH><TH>Name</TH><TH>Category</TH><TH>Area</TH><TH>Rating</TH><TH>Phone</TH></tr></thead>
+                <input
+                  type="search"
+                  value={shopSearch}
+                  onChange={event => setShopSearch(event.target.value)}
+                  placeholder="Search shops by name or area"
+                  aria-label="Search shops by name or area"
+                  style={{ width:"100%", maxWidth:420, marginBottom:14, padding:"11px 14px", borderRadius:10, border:"1px solid #3A5143", background:"#192920", color:"#E5EFE7", outline:"none", font:"inherit" }}
+                />
+                <div style={{ background:"#192920", border:"1px solid #304438", borderRadius:14, overflowX:"auto" }}>
+                  <table style={{ width:"100%", minWidth:1120, borderCollapse:"collapse" }}>
+                    <thead><tr><TH>ID</TH><TH>Shop</TH><TH>Category</TH><TH>Area</TH><TH>Rating</TH><TH>Phone</TH><TH>Logo & photos</TH></tr></thead>
                     <tbody>
-                      {shops.map((s:any) => (
-                        <tr key={s.id}>
+                      {filteredShops.map(s => (
+                        <tr key={s.directoryKey}>
                           <TD muted>#{s.id}</TD>
-                          <TD>{s.name}</TD>
-                          <TD muted>{s.category_id}</TD>
-                          <TD muted>{s.area_en}</TD>
+                          <TD>
+                            <div style={{ display:"flex", alignItems:"center", gap:10, minWidth:170 }}>
+                              <ShopMark name={s.name} accent="#60D394" logoUrl={s.logo_url} size={36} />
+                              <span>{s.name}</span>
+                            </div>
+                          </TD>
+                          <TD muted>{s.category}</TD>
+                          <TD muted>{s.area.en}</TD>
                           <TD><span style={{ color:"#F59E0B", fontWeight:700 }}> {s.rating}</span></TD>
                           <TD muted>{s.phone || "—"}</TD>
+                          <TD>
+                            <div style={{ display:"flex", alignItems:"center", gap:8, minWidth:250, flexWrap:"wrap" }}>
+                              {Array.isArray(s.photos) && s.photos.slice(0, 3).map((photo:string, index:number) => (
+                                <Image key={`${photo}-${index}`} src={photo} alt={`${s.name} photo ${index + 1}`} width={38} height={38} unoptimized style={{ width:38, height:38, borderRadius:8, objectFit:"cover", border:"1px solid #3A5143" }} />
+                              ))}
+                              <label style={{ padding:"7px 10px", borderRadius:9, border:"1px solid #3A5143", color:"#C4D7CA", background:"#22372B", fontSize:11, fontWeight:700, cursor:imageLoadingShopKey === s.directoryKey ? "wait" : "pointer", whiteSpace:"nowrap" }}>
+                                {imageLoadingShopKey === s.directoryKey ? "Uploading..." : "Update logo"}
+                                <input type="file" accept="image/*" disabled={imageLoadingShopKey === s.directoryKey} onChange={event => {
+                                  const file = event.currentTarget.files?.[0];
+                                  if (file) void uploadShopImage(s, "logo", file);
+                                  event.currentTarget.value = "";
+                                }} style={{ display:"none" }} />
+                              </label>
+                              <label style={{ padding:"7px 10px", borderRadius:9, border:"1px solid #3A5143", color:"#C4D7CA", background:"#22372B", fontSize:11, fontWeight:700, cursor:imageLoadingShopKey === s.directoryKey ? "wait" : "pointer", whiteSpace:"nowrap" }}>
+                                Add photo ({Array.isArray(s.photos) ? s.photos.length : 0})
+                                <input type="file" accept="image/*" disabled={imageLoadingShopKey === s.directoryKey} onChange={event => {
+                                  const file = event.currentTarget.files?.[0];
+                                  if (file) void uploadShopImage(s, "photo", file);
+                                  event.currentTarget.value = "";
+                                }} style={{ display:"none" }} />
+                              </label>
+                            </div>
+                          </TD>
                         </tr>
                       ))}
+                      {filteredShops.length === 0 && (
+                        <tr><TD muted>No shops match this search.</TD></tr>
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -386,13 +527,13 @@ export default function AdminPage() {
               <div>
                 <h2 style={{ fontSize:20, fontWeight:800, color:"#fff", margin:"0 0 24px" }}>Conversations ({convs.length})</h2>
                 {convs.length === 0 ? (
-                  <div style={{ textAlign:"center", padding:"60px 0", color:"#444" }}>No conversations yet</div>
+                  <div style={{ textAlign:"center", padding:"60px 0", color:"#94A89A" }}>No conversations yet</div>
                 ) : (
-                  <div style={{ background:"#111110", border:"1px solid #1e1e1c", borderRadius:14, overflow:"hidden" }}>
+                  <div style={{ background:"#192920", border:"1px solid #304438", borderRadius:14, overflow:"hidden" }}>
                     <table style={{ width:"100%", borderCollapse:"collapse" }}>
                       <thead><tr><TH>Conv ID</TH><TH>Shop</TH><TH>Last message</TH><TH>Date</TH></tr></thead>
                       <tbody>
-                        {convs.map((c:any) => (
+                        {convs.map(c => (
                           <tr key={c.id}>
                             <TD muted>#{c.id}</TD>
                             <TD>{c.shop_name || c.shop_id}</TD>
@@ -411,19 +552,35 @@ export default function AdminPage() {
             {tab==="requests" && (
               <div>
                 <h2 style={{ fontSize:20, fontWeight:800, color:"#fff", margin:"0 0 6px" }}>
-                  Shop requests ({requests.length})
+                  {requestView === "pending" ? "Pending requests" : "Processed requests"}
+                  {" "}({visibleRequests.length})
                 </h2>
-                <p style={{ margin:"0 0 24px", fontSize:13, color:"#555" }}>
-                  Approving a request creates the shop in the DB and links it to the owner's profile.
+                <p style={{ margin:"0 0 24px", fontSize:13, color:"#B6C7BB" }}>
+                  Approved requests publish a shop listing; rejected requests stay available in processed history.
                 </p>
 
-                {requests.length === 0 ? (
-                  <div style={{ textAlign:"center", padding:"60px 0", color:"#444" }}>No requests yet</div>
+                <div style={{ display:"flex", gap:8, marginBottom:18 }}>
+                  {(["pending", "processed"] as RequestView[]).map(view => (
+                    <button key={view} type="button" onClick={() => setRequestView(view)} style={{
+                      padding:"8px 14px", borderRadius:10, border:`1px solid ${requestView === view ? "rgba(96,211,148,.42)" : "#304438"}`,
+                      background:requestView === view ? "rgba(96,211,148,.12)" : "#192920",
+                      color:requestView === view ? "#82E4AC" : "#94A89A", fontSize:12, fontWeight:700,
+                      fontFamily:"inherit", cursor:"pointer",
+                    }}>
+                      {view === "pending" ? `Pending · ${pendingRequests.length}` : `Processed · ${processedRequests.length}`}
+                    </button>
+                  ))}
+                </div>
+
+                {visibleRequests.length === 0 ? (
+                  <div style={{ textAlign:"center", padding:"60px 0", color:"#94A89A", background:"#192920", border:"1px solid #304438", borderRadius:14 }}>
+                    {requestView === "pending" ? "No pending requests" : "No processed requests yet"}
+                  </div>
                 ) : (
                   <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-                    {requests.map((r: any) => (
+                    {visibleRequests.map(r => (
                       <div key={r.id} style={{
-                        background:"#111110", border:"1px solid #1e1e1c", borderRadius:16,
+                        background:"#192920", border:"1px solid #304438", borderRadius:16,
                         padding:"20px 24px", display:"flex", alignItems:"flex-start",
                         gap:20, flexWrap:"wrap"
                       }}>
@@ -441,20 +598,20 @@ export default function AdminPage() {
                               ["Category", r.category],
                             ].map(([label, val]) => (
                               <div key={label}>
-                                <span style={{ fontSize:11, color:"#555", fontWeight:700, textTransform:"uppercase", letterSpacing:".05em" }}>{label} </span>
-                                <span style={{ fontSize:13, color:"#999" }}>{val || "—"}</span>
+                                <span style={{ fontSize:11, color:"#94A89A", fontWeight:700, textTransform:"uppercase", letterSpacing:".05em" }}>{label} </span>
+                                <span style={{ fontSize:13, color:"#E5EFE7" }}>{val || "—"}</span>
                               </div>
                             ))}
                           </div>
                           {r.description && (
-                            <p style={{ margin:"10px 0 0", fontSize:13, color:"#666", lineHeight:1.5 }}>{r.description}</p>
+                            <p style={{ margin:"10px 0 0", fontSize:13, color:"#B6C7BB", lineHeight:1.5 }}>{r.description}</p>
                           )}
                           {r.status === "rejected" && r.rejected_reason && (
                             <p style={{ margin:"10px 0 0", fontSize:12, color:"#EF4444" }}>
                               Reason: {r.rejected_reason}
                             </p>
                           )}
-                          <p style={{ margin:"10px 0 0", fontSize:11, color:"#444" }}>
+                          <p style={{ margin:"10px 0 0", fontSize:11, color:"#94A89A" }}>
                             Submitted {new Date(r.created_at).toLocaleDateString("en-GB")}
                           </p>
                         </div>

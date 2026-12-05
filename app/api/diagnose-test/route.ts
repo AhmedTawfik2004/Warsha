@@ -1,6 +1,10 @@
 ﻿import { NextResponse } from "next/server";
 
 export async function GET() {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ ok: false, reason: "Diagnostic endpoint is disabled." }, { status: 404 });
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
@@ -25,14 +29,14 @@ export async function GET() {
     );
 
     if (!res.ok) {
-      const err = await res.text();
-      return NextResponse.json({ ok: false, status: res.status, detail: err }, { status: 500 });
+      return NextResponse.json({ ok: false, status: res.status, reason: "Gemini request failed." }, { status: 502 });
     }
 
     const data = await res.json();
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "(empty)";
-    return NextResponse.json({ ok: true, geminiReply: reply, keyPrefix: apiKey.slice(0, 8) + "..." });
-  } catch (err) {
-    return NextResponse.json({ ok: false, reason: "Network error", detail: String(err) }, { status: 500 });
+    return NextResponse.json({ ok: true, geminiReply: reply });
+  } catch {
+    console.error("Gemini diagnostic request failed.");
+    return NextResponse.json({ ok: false, reason: "Network error" }, { status: 502 });
   }
 }

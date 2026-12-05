@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
 import RatingStars from "../components/RatingStars";
-import { t, CATEGORIES, SHOPS, type Lang } from "../lib/translations";
+import ShopMark from "../components/ShopMark";
+import useDirectoryShops, { getDirectoryChatHref, getDirectoryShopHref } from "../lib/useDirectoryShops";
+import { t, CATEGORIES, type Lang } from "../lib/translations";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -43,6 +45,7 @@ function WorkshopsInner() {
   const tr = t[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   const searchParams = useSearchParams();
+  const { shops } = useDirectoryShops();
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState("all");
 
@@ -53,7 +56,7 @@ function WorkshopsInner() {
     if (cat) setActiveCat(cat);
   }, [searchParams]);
 
-  const filtered = useMemo(() => SHOPS.filter(s => {
+  const filtered = useMemo(() => shops.filter(s => {
     const matchCat = activeCat === "all" || s.category === activeCat;
     const q = search.toLowerCase();
     const matchSearch = !q
@@ -61,7 +64,7 @@ function WorkshopsInner() {
       || s.area[lang].toLowerCase().includes(q)
       || s.tags[lang].some(tag => tag.toLowerCase().includes(q));
     return matchCat && matchSearch;
-  }), [search, activeCat, lang]);
+  }), [shops, search, activeCat, lang]);
 
   if (!mounted) return null;
 
@@ -133,7 +136,6 @@ function WorkshopsInner() {
                 border: isActive ? `1.5px solid rgba(${rgb},.35)` : "1px solid var(--border)",
                 transition: "all .15s",
               }}>
-                <span>{lang === "ar" ? cat.ar[0] : cat.en[0]}</span>
                 {lang === "ar" ? cat.ar : cat.en}
               </button>
             );
@@ -158,44 +160,43 @@ function WorkshopsInner() {
                 const cat = CATEGORIES.find(c => c.id === shop.category);
                 const rgb = hexRgb(cat?.accent ?? "#214E4F");
                 return (
-                  <div key={shop.id} style={{
-                    background: "var(--bg-card)", borderRadius: 16,
+                  <div key={shop.directoryKey} style={{
+                    background: "var(--bg-card)", borderRadius: 18,
                     border: "1px solid var(--border)", padding: 18,
-                    transition: "all .18s", cursor: "pointer",
+                    boxShadow: "var(--shadow-xs)",
+                    transition: "all .18s", cursor: "default",
                   }}
                     onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.boxShadow = "var(--shadow-md)"; (e.currentTarget as HTMLDivElement).style.transform = "translateY(-2px)"; (e.currentTarget as HTMLDivElement).style.borderColor = "var(--accent-border)"; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.boxShadow = "none"; (e.currentTarget as HTMLDivElement).style.transform = "translateY(0)"; (e.currentTarget as HTMLDivElement).style.borderColor = "var(--border)"; }}
                   >
-                    {/* Category badge */}
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
-                      <div style={{ width: 26, height: 26, borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", background: `rgba(${rgb},.1)`, border: `1px solid rgba(${rgb},.2)`, flexShrink: 0 }}>
-                        {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
+                    <div style={{ display: "flex", alignItems: "center", gap: 13, marginBottom: 14 }}>
+                      <ShopMark name={shop.name} accent={cat?.accent ?? "#60D394"} logoUrl={shop.logo_url} />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 15, fontWeight: 750, color: "var(--text-primary)", marginBottom: 4, lineHeight: 1.4 }}>{shop.name}</div>
+                        <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{shop.area[lang]}</div>
                       </div>
-                      <span style={{ fontSize: 11, fontWeight: 600, color: cat?.accent }}>
-                        {lang === "ar" ? cat?.ar : cat?.en}
-                      </span>
                       {shop.rating >= 4.8 && (
-                        <span style={{ marginInlineStart: "auto", fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 99, background: "var(--accent-muted)", color: "var(--accent)", border: "1px solid var(--accent-border)" }}>
+                        <span style={{ alignSelf: "flex-start", fontSize: 10, fontWeight: 700, padding: "4px 8px", borderRadius: 99, background: "var(--accent-muted)", color: "var(--accent)", border: "1px solid var(--accent-border)", whiteSpace: "nowrap" }}>
                           {tr.topRated}
                         </span>
                       )}
                     </div>
 
-                    {/* Name + area */}
-                    <div style={{ marginBottom: 10 }}>
-                      <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", marginBottom: 2 }}>{shop.name}</div>
-                      <div style={{ fontSize: 12, color: "var(--text-tertiary)" }}> {shop.area[lang]}</div>
+                    <div style={{ display: "flex", alignItems: "center", marginBottom: 9 }}>
+                      <span style={{ fontSize: 11, fontWeight: 650, color: cat?.accent ?? "var(--accent)", padding: "3px 9px", borderRadius: 99, background: `rgba(${rgb},.1)`, border: `1px solid rgba(${rgb},.22)` }}>
+                        {lang === "ar" ? cat?.ar : cat?.en}
+                      </span>
                     </div>
 
                     {/* Rating */}
-                    <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
                       <RatingStars rating={shop.rating} size={11} />
                       <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{shop.rating}</span>
                       {shop.reviews > 0 && <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>({shop.reviews})</span>}
                     </div>
 
                     {/* Tags */}
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 14 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
                       {shop.tags[lang].slice(0, 3).map(tag => (
                         <span key={tag} style={{ fontSize: 11, padding: "3px 9px", borderRadius: 99, background: "var(--bg-secondary)", color: "var(--text-secondary)", border: "1px solid var(--border)" }}>{tag}</span>
                       ))}
@@ -203,9 +204,9 @@ function WorkshopsInner() {
 
                     {/* Actions */}
                     <div style={{ display: "flex", gap: 8 }}>
-                      <Link href={`/chat?shop=${shop.id}`} style={{
+                      <Link href={getDirectoryChatHref(shop)} style={{
                         flex: 1, padding: "10px 0", borderRadius: 10,
-                        background: "var(--accent)", color: "#fff",
+                        background: "var(--accent)", color: "var(--text-inverse)",
                         fontSize: 13, fontWeight: 700, textDecoration: "none", textAlign: "center", display: "block",
                         transition: "opacity .15s",
                       }}
@@ -214,7 +215,7 @@ function WorkshopsInner() {
                       >
                         {lang === "ar" ? "تواصل" : "Message"}
                       </Link>
-                      <Link href={`/shop/${shop.id}`} style={{
+                      <Link href={getDirectoryShopHref(shop)} style={{
                         flex: 1, padding: "10px 0", borderRadius: 10,
                         background: "transparent", border: "1px solid var(--border)",
                         color: "var(--text-secondary)",

@@ -96,7 +96,7 @@ export default function ShopPage() {
       {/* NAV */}
       <nav style={{ position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", height: "var(--nav-h)", background: "var(--bg)", borderBottom: "1px solid var(--border)", backdropFilter: "blur(12px)" }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
-          <div style={{ width: 30, height: 30, borderRadius: 8, background: "var(--accent)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 14 }}>W</div>
+          <div style={{ width: 30, height: 30, borderRadius: 8, background: "var(--accent)", color: "var(--text-inverse)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 14 }}>W</div>
           <span style={{ fontWeight: 700, fontSize: 17, color: "var(--text-primary)" }}>{tr.appName}</span>
         </Link>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

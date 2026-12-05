@@ -7,6 +7,8 @@ import "leaflet/dist/leaflet.css";
 import type { Lang } from "../lib/translations";
 
 export interface MapShop {
+  directoryKey: string;
+  source: "seed" | "database";
   id: number;
   name: string;
   area: { ar: string; en: string };
@@ -22,7 +24,7 @@ interface CairoMapProps {
   shops: MapShop[];
   theme: "dark" | "light";
   lang: Lang;
-  selectedId: number | null;
+  selectedId: string | null;
 }
 
 const CAIRO_CENTER: [number, number] = [30.0444, 31.4];
@@ -41,13 +43,13 @@ function markerIcon(color: string, selected: boolean) {
 
 function FlyToSelected({ shops, selectedId, markerRefs }: {
   shops: MapShop[];
-  selectedId: number | null;
-  markerRefs: React.MutableRefObject<Record<number, L.Marker | null>>;
+  selectedId: string | null;
+  markerRefs: React.MutableRefObject<Record<string, L.Marker | null>>;
 }) {
   const map = useMap();
   useEffect(() => {
     if (selectedId == null) return;
-    const shop = shops.find(s => s.id === selectedId);
+    const shop = shops.find(s => s.directoryKey === selectedId);
     if (!shop) return;
     map.flyTo([shop.lat, shop.lng], 16, { duration: 0.85 });
     const marker = markerRefs.current[selectedId];
@@ -64,7 +66,7 @@ interface TooltipState {
 }
 
 export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapProps) {
-  const markerRefs = useRef<Record<number, L.Marker | null>>({});
+  const markerRefs = useRef<Record<string, L.Marker | null>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const [isSatellite, setIsSatellite] = useState(false);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -90,7 +92,7 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
   useEffect(() => {
     const cleanup: (() => void)[] = [];
     shops.forEach(shop => {
-      const marker = markerRefs.current[shop.id];
+      const marker = markerRefs.current[shop.directoryKey];
       if (!marker) return;
 
       const handleOver = (e: L.LeafletMouseEvent) => {
@@ -103,9 +105,9 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
         const container = containerRef.current;
         if (!container) return;
         const rect = container.getBoundingClientRect();
-        setTooltip(prev => prev?.shop.id === shop.id ? { shop, x: e.originalEvent.clientX - rect.left, y: e.originalEvent.clientY - rect.top } : prev);
+        setTooltip(prev => prev?.shop.directoryKey === shop.directoryKey ? { shop, x: e.originalEvent.clientX - rect.left, y: e.originalEvent.clientY - rect.top } : prev);
       };
-      const handleOut = () => setTooltip(prev => prev?.shop.id === shop.id ? null : prev);
+      const handleOut = () => setTooltip(prev => prev?.shop.directoryKey === shop.directoryKey ? null : prev);
 
       marker.on("mouseover", handleOver);
       marker.on("mousemove", handleMove);
@@ -212,10 +214,10 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
 
           {shops.map(shop => (
             <Marker
-              key={shop.id}
+              key={shop.directoryKey}
               position={[shop.lat, shop.lng]}
-              icon={markerIcon(shop.accent, selectedId === shop.id)}
-              ref={ref => { markerRefs.current[shop.id] = ref; }}
+              icon={markerIcon(shop.accent, selectedId === shop.directoryKey)}
+              ref={ref => { markerRefs.current[shop.directoryKey] = ref; }}
             >
               <Popup>
                 <div style={{ fontFamily: "inherit", padding: "16px 16px 14px", direction: lang === "ar" ? "rtl" : "ltr" }}>
@@ -270,7 +272,7 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
                       {lang === "ar" ? "الاتجاهات" : "Get directions"}
                     </button>
                     <button
-                      onClick={() => window.location.href = `/shop/${shop.id}`}
+                      onClick={() => window.location.href = `/shop/${shop.id}?source=${shop.source}`}
                       style={{
                         width: "100%", padding: "9px 0", borderRadius: 9,
                         background: "var(--bg-secondary)", color: "var(--text-primary)",

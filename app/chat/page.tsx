@@ -3,7 +3,9 @@ import { useState, useEffect, useCallback, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
-import { SHOPS, CATEGORIES, t, type Lang } from "../lib/translations";
+import ShopMark from "../components/ShopMark";
+import useDirectoryShops from "../lib/useDirectoryShops";
+import { CATEGORIES, t, type Lang } from "../lib/translations";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -55,7 +57,9 @@ function ChatInner() {
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
   const searchParams = useSearchParams();
   const shopId = searchParams.get("shop");
-  const shop = shopId ? SHOPS.find(s => String(s.id) === shopId) : null;
+  const requestedSource = searchParams.get("source");
+  const { shops, isLoading: shopsLoading } = useDirectoryShops();
+  const shop = shopId ? shops.find(s => String(s.id) === shopId && (!requestedSource || s.source === requestedSource)) : null;
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
 
@@ -75,6 +79,12 @@ function ChatInner() {
   }, [mounted, shop]);
 
   if (!mounted) return null;
+
+  if (shopId && !shop && shopsLoading) {
+    return <div style={{ minHeight:"100vh", display:"grid", placeItems:"center", background:bg, color:textSec }}>
+      {lang === "ar" ? "جارٍ تحميل الورشة..." : "Loading workshop..."}
+    </div>;
+  }
 
   /* ── Single shop redirect view ── */
   if (shop) {
@@ -326,11 +336,11 @@ function ChatInner() {
 
         {/* Workshop list */}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {SHOPS.map(s => {
+          {shops.map(s => {
             const cat = CATEGORIES.find(c => c.id === s.category);
             return (
               <div
-                key={s.id}
+                key={s.directoryKey}
                 style={{
                   background: surface,
                   border: `1px solid ${border}`,
@@ -350,23 +360,7 @@ function ChatInner() {
                   ((e.currentTarget as HTMLDivElement).style.boxShadow = "none")
                 }
               >
-                {/* Category icon */}
-                <div
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 10,
-                    background: "rgba(37,211,102,.08)",
-                    border: "1px solid rgba(37,211,102,.15)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 22,
-                    flexShrink: 0,
-                  }}
-                >
-                  {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
-                </div>
+                <ShopMark name={s.name} accent={cat?.accent ?? "#60D394"} logoUrl={s.logo_url} size={44} />
 
                 {/* Info */}
                 <div style={{ flex: 1, minWidth: 0 }}>

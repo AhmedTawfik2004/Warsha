@@ -88,39 +88,39 @@ a {
 }
 
 /* ─── DARK MODE ──────────────────────────────────────────────────────────────
-   Deep forest black with petrol-teal surfaces.
+   Charcoal forest surfaces with clear mint accents.
 ────────────────────────────────────────────────────────────────────────────── */
 
 [data-theme="dark"] {
-  --accent:          #5BD6C2;
-  --accent-hover:    #82E6D5;
-  --accent-deep:     #173D43;
-  --accent-muted:    rgba(91, 214, 194, 0.13);
-  --accent-muted-lg: rgba(91, 214, 194, 0.07);
-  --accent-border:   rgba(91, 214, 194, 0.32);
-  --accent-glow:     rgba(91, 214, 194, 0.20);
+  --accent:          #60D394;
+  --accent-hover:    #82E4AC;
+  --accent-deep:     #1E6245;
+  --accent-muted:    rgba(96, 211, 148, 0.14);
+  --accent-muted-lg: rgba(96, 211, 148, 0.08);
+  --accent-border:   rgba(96, 211, 148, 0.34);
+  --accent-glow:     rgba(96, 211, 148, 0.20);
 
-  --bg:              #0B1220;
-  --bg-secondary:    #101B2B;
-  --bg-card:         #142338;
-  --bg-card-hover:   #1A3045;
-  --bg-overlay:      rgba(11, 18, 32, 0.94);
+  --bg:              #0D1712;
+  --bg-secondary:    #14211A;
+  --bg-card:         #192920;
+  --bg-card-hover:   #22372B;
+  --bg-overlay:      rgba(13, 23, 18, 0.95);
 
-  --text-primary:    #EAF1F8;
-  --text-secondary:  #A9B8C8;
-  --text-tertiary:   #8A9CAF;
-  --text-inverse:    #0B1220;
+  --text-primary:    #F0F6F1;
+  --text-secondary:  #B6C7BB;
+  --text-tertiary:   #94A89A;
+  --text-inverse:    #0B1710;
 
-  --border:          rgba(180, 198, 218, 0.12);
-  --border-strong:   rgba(180, 198, 218, 0.22);
-  --border-accent:   rgba(91, 214, 194, 0.38);
+  --border:          rgba(190, 216, 197, 0.13);
+  --border-strong:   rgba(190, 216, 197, 0.24);
+  --border-accent:   rgba(96, 211, 148, 0.40);
 
-  --shadow-xs: 0 1px 2px rgba(0,0,0,0.5);
-  --shadow-sm: 0 1px 4px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3);
-  --shadow-md: 0 4px 16px rgba(0,0,0,0.6), 0 1px 4px rgba(0,0,0,0.4);
-  --shadow-lg: 0 12px 40px rgba(0,0,0,0.7), 0 2px 8px rgba(0,0,0,0.5);
-  --shadow-xl: 0 24px 64px rgba(0,0,0,0.8), 0 4px 16px rgba(0,0,0,0.6);
-  --shadow-accent: 0 8px 32px rgba(91,214,194,0.22), 0 2px 8px rgba(91,214,194,0.14);
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.42);
+  --shadow-sm: 0 1px 4px rgba(0,0,0,0.44), 0 2px 8px rgba(0,0,0,0.28);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.48), 0 1px 4px rgba(0,0,0,0.34);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,0.56), 0 2px 8px rgba(0,0,0,0.4);
+  --shadow-xl: 0 24px 64px rgba(0,0,0,0.64), 0 4px 16px rgba(0,0,0,0.48);
+  --shadow-accent: 0 8px 32px rgba(96,211,148,0.20), 0 2px 8px rgba(96,211,148,0.12);
 }
 
 /* ─── BASE ───────────────────────────────────────────────────────────────── */
@@ -1004,9 +1004,24 @@ select:focus-visible {
     minmax(0, 1fr);
 }
 
+.warsha-benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 @media (max-width: 680px) {
   .warsha-list-grid {
     grid-template-columns: 1fr !important;
+  }
+
+  .warsha-benefits-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .warsha-benefits-grid {
+    grid-template-columns: 1fr;
   }
 }
 

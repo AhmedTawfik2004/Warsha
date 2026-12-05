@@ -2,9 +2,12 @@
 
 import React, { useState, useEffect, useCallback, useSyncExternalStore, Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
-import { CATEGORIES, SHOPS, type Lang } from "../lib/translations";
+import ShopMark from "../components/ShopMark";
+import useDirectoryShops, { getDirectoryShopHref } from "../lib/useDirectoryShops";
+import { CATEGORIES, type Lang } from "../lib/translations";
 
 // ─── theme hook ───────────────────────────────────────────────────────────────
 type Theme = "dark" | "light";
@@ -433,40 +436,6 @@ function fmtEGP(n:number) {
 }
 function fmtRange(r:[number,number]) { return `${fmtEGP(r[0])} – ${fmtEGP(r[1])}`; }
 
-// ─── Inline SVG Warsha logo ────────────────────────────────────────────────────
-// Used everywhere in place of /Warsha_Logo.png so it always displays correctly.
-// This is a faithful recreation of the uploaded logo:
-//   • "Warsha" in petrol teal bold text
-//   • The W letterform has a wrench head integrated
-//   • Thin car silhouette outline above in sage/grey-green
-function WarshaLogo({ size = 38 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Warsha logo">
-      {/* Car silhouette outline — thin sage line */}
-      <g stroke="#6E7F77" strokeWidth="3" fill="none" strokeLinejoin="round" strokeLinecap="round">
-        {/* car body */}
-        <path d="M15 68 Q16 56 28 53 L42 47 Q52 38 68 38 Q82 38 90 45 L102 53 Q110 55 112 63 L112 72 Q112 76 108 76 L100 76" />
-        <path d="M15 68 L15 72 Q15 76 19 76 L30 76" />
-        {/* wheels outline */}
-        <circle cx="38" cy="76" r="10" />
-        <circle cx="88" cy="76" r="10" />
-        {/* windscreen */}
-        <path d="M44 47 L42 53 L78 53 L76 44 Q67 39 54 40 Z" />
-      </g>
-      {/* "W" with wrench integrated — petrol teal fill */}
-      <text
-        x="60" y="108"
-        fontFamily="Arial Black, sans-serif"
-        fontWeight="900"
-        fontSize="38"
-        fill="#214E4F"
-        textAnchor="middle"
-        letterSpacing="-1"
-      >WARSHA</text>
-    </svg>
-  );
-}
-
 // ─── Chat message types ───────────────────────────────────────────────────────
 type MsgRole = "ai" | "user";
 type ChatMsg = {
@@ -501,6 +470,7 @@ function createGreeting(lang: Lang, id = "greeting"): ChatMsg {
 // ─── Main component ─────────────────────────────────────────────────────────
 function DiagnoseInner() {
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
+  const { shops } = useDirectoryShops();
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
   const searchParams = useSearchParams();
@@ -532,16 +502,16 @@ function DiagnoseInner() {
   const [activeTier,    setActiveTier]    = useState<PartTier>("local");
 
   // Design tokens
-  const bg          = isDark ? "#0B1220" : "#F4F7F6";
-  const bgSec       = isDark ? "#101B2B" : "#EAF1EF";
-  const surface     = isDark ? "#142338" : "#FFFFFF";
+  const bg          = isDark ? "#0D1712" : "#F4F7F6";
+  const bgSec       = isDark ? "#14211A" : "#EAF1EF";
+  const surface     = isDark ? "#192920" : "#FFFFFF";
   const textPri     = isDark ? "#EAF1F8" : "#1C2B2A";
   const textSec     = isDark ? "rgba(218,229,240,.76)" : "rgba(28,43,42,.68)";
   const textTer     = isDark ? "rgba(180,198,218,.68)" : "rgba(28,43,42,.55)";
   const border      = isDark ? "rgba(180,198,218,.16)" : "rgba(28,43,42,.12)";
-  const accent      = isDark ? "#5BD6C2" : "#146C63";
-  const accentMuted = isDark ? "rgba(91,214,194,.12)" : "rgba(20,108,99,.08)";
-  const accentBorder= isDark ? "rgba(91,214,194,.32)" : "rgba(20,108,99,.22)";
+  const accent      = isDark ? "#60D394" : "#146C63";
+  const accentMuted = isDark ? "rgba(96,211,148,.14)" : "rgba(20,108,99,.08)";
+  const accentBorder= isDark ? "rgba(96,211,148,.34)" : "rgba(20,108,99,.22)";
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -694,7 +664,7 @@ function DiagnoseInner() {
   // ── Render a diagnosis result card ──
   function DiagResultCard({ match, matchedCat }: { match: {result:DiagResult;confidence:"high"|"medium"|"low"}; matchedCat: (typeof CATEGORIES)[number] | null }) {
     // Sort shops by rating desc, take top 3 for this category
-    const matchedShops = SHOPS
+    const matchedShops = shops
       .filter(s => s.category === match.result.category)
       .sort((a,b) => (b.rating ?? 0) - (a.rating ?? 0))
       .slice(0,3);
@@ -762,11 +732,11 @@ function DiagnoseInner() {
             </div>
             <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
               {matchedShops.map(shop => (
-                <Link key={shop.id} href={`/shop/${shop.id}`} style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 14px", borderRadius:12, background:surface, border:`1px solid ${border}`, textDecoration:"none" }}
+                <Link key={shop.directoryKey} href={getDirectoryShopHref(shop)} style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 14px", borderRadius:12, background:surface, border:`1px solid ${border}`, textDecoration:"none" }}
                   onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = accentBorder; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; }}
                 >
-                  <div style={{ width:36, height:36, borderRadius:9, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, fontWeight:800, color:accent, flexShrink:0 }}>{lang === "ar" ? matchedCat.ar[0] : matchedCat.en[0]}</div>
+                  <ShopMark name={shop.name} accent={matchedCat.accent} logoUrl={shop.logo_url} size={36} />
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ fontSize:13, fontWeight:700, color:textPri }}>{shop.name}</div>
                     <div style={{ fontSize:11, color:textTer }}>
@@ -783,7 +753,7 @@ function DiagnoseInner() {
             <div style={{ display:"flex", gap:8, marginTop:10 }}>
               <Link href={`/map?cat=${match.result.category}`} style={{
                 flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:6,
-                padding:"10px", borderRadius:10, background:accent, color:"#fff",
+                padding:"10px", borderRadius:10, background:accent, color:isDark ? "#0B1710" : "#fff",
                 fontSize:12, fontWeight:700, textDecoration:"none",
               }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -820,30 +790,37 @@ function DiagnoseInner() {
           >
             {dir === "rtl" ? "→" : "←"} {lang === "ar" ? "الرئيسية" : "Home"}
           </Link>
-          <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:18 }}>
-            <div style={{ width:48, height:48, borderRadius:14, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, overflow:"hidden" }}>
-              <WarshaLogo size={38} />
+          <div style={{ display:"flex", alignItems:"center", gap:14, marginBottom:18 }}>
+            <div style={{ width:116, height:54, padding:"6px 9px", borderRadius:14, background:"#FAF7F2", border:"1px solid rgba(214,208,196,.8)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, boxShadow:"0 6px 18px rgba(0,0,0,.14)" }}>
+              <Image
+                src={lang === "ar" ? "/warsha-logo-ar.png" : "/warsha-logo-en.png"}
+                alt={lang === "ar" ? "شعار ورشة" : "Warsha logo"}
+                width={lang === "ar" ? 914 : 607}
+                height={lang === "ar" ? 331 : 175}
+                style={{ width:"100%", height:"100%", objectFit:"contain" }}
+              />
             </div>
             <div>
-              <h1 style={{ fontSize:19, fontWeight:900, color:textPri, margin:0, letterSpacing:"-0.02em" }}>
+              <h1 style={{ fontSize:22, fontWeight:900, color:textPri, margin:0, letterSpacing:"-0.02em", lineHeight:1.35 }}>
                 {lang === "ar" ? "مساعد وَرْشة الذكي" : "Warsha Smart Assistant"}
               </h1>
-              <p style={{ fontSize:12, color:textTer, margin:"2px 0 0" }}>
+              <p style={{ fontSize:13, color:textSec, margin:"4px 0 0", lineHeight:1.6 }}>
                 {lang === "ar" ? "تشخيص مشاكل السيارة وأسعار قطع الغيار" : "Car problem diagnosis & spare parts prices"}
               </p>
             </div>
           </div>
           {/* Main tabs */}
-          <div style={{ display:"flex", gap:0 }}>
+          <div style={{ display:"flex", gap:8, paddingBottom:12 }}>
             {([
               { key:"diagnose", ar:" تشخيص المشكلة",    en:" Diagnose Problem" },
               { key:"parts",    ar:" أسعار قطع الغيار", en:" Car Parts Prices" },
             ] as const).map(({ key, ar, en }) => (
               <button key={key} onClick={() => setMainTab(key)} style={{
-                padding:"12px 20px", fontSize:13, fontWeight:700, fontFamily:"inherit",
-                background:"transparent", border:"none", cursor:"pointer",
-                color: mainTab === key ? accent : textTer,
-                borderBottom: mainTab === key ? `2px solid ${accent}` : "2px solid transparent",
+                padding:"10px 16px", fontSize:13, fontWeight:700, fontFamily:"inherit",
+                background:mainTab === key ? accentMuted : "transparent",
+                border:mainTab === key ? `1px solid ${accentBorder}` : `1px solid transparent`,
+                borderRadius:11, cursor:"pointer",
+                color: mainTab === key ? accent : textSec,
                 transition:"all .15s",
               }}>
                 {lang === "ar" ? ar : en}
@@ -855,11 +832,11 @@ function DiagnoseInner() {
 
       {/* ─────────────────── DIAGNOSE TAB — CHAT UI ─────────────────── */}
       {mainTab === "diagnose" && (
-        <section style={{ padding:"0 20px 24px" }}>
+        <section style={{ padding:"20px 20px 32px" }}>
           <div style={{ maxWidth:760, margin:"0 auto", display:"flex", flexDirection:"column", minHeight:"calc(100vh - 220px)" }}>
 
             {/* ── Chat thread ── */}
-            <div style={{ flex:1, paddingTop:20, paddingBottom:8, display:"flex", flexDirection:"column", gap:14 }}>
+            <div style={{ flex:1, paddingTop:4, paddingBottom:8, display:"flex", flexDirection:"column", gap:14 }}>
 
               {/* Suggestions follow the current car-details or diagnosis step */}
               {turnCount === 0 && (
@@ -873,7 +850,7 @@ function DiagnoseInner() {
                     {suggestions.map(s => (
                       <button key={s} onClick={() => handleSend(s)}
                         style={{ padding:"7px 13px", borderRadius:99, fontSize:12, background:accentMuted, border:`1px solid ${accentBorder}`, cursor:"pointer", fontFamily:"inherit", color:accent, fontWeight:500, transition:"background .15s" }}
-                        onMouseEnter={e => (e.currentTarget.style.background = isDark ? "rgba(110,127,119,.22)" : "rgba(33,78,79,.14)")}
+                        onMouseEnter={e => (e.currentTarget.style.background = isDark ? "rgba(96,211,148,.2)" : "rgba(20,108,99,.12)")}
                         onMouseLeave={e => (e.currentTarget.style.background = accentMuted)}
                       >{s}</button>
                     ))}
@@ -1093,7 +1070,7 @@ function DiagnoseInner() {
                   </select>
                 </div>
               </div>
-              <button onClick={() => searchParts()} style={{ width:"100%", marginTop:12, padding:13, borderRadius:11, background:accent, color:"#fff", fontSize:14, fontWeight:700, border:"none", cursor:"pointer", fontFamily:"inherit", boxShadow:`0 4px 16px rgba(33,78,79,.25)` }}>
+              <button onClick={() => searchParts()} style={{ width:"100%", marginTop:12, padding:13, borderRadius:11, background:accent, color:isDark ? "#0B1710" : "#fff", fontSize:14, fontWeight:700, border:"none", cursor:"pointer", fontFamily:"inherit", boxShadow:`0 4px 16px rgba(33,78,79,.25)` }}>
                  {lang === "ar" ? "عرض الأسعار" : "Show prices"}
               </button>
             </div>
@@ -1253,7 +1230,7 @@ function DiagnoseInner() {
           40% { transform: translateY(-6px); opacity: 1; }
         }
         ::-webkit-scrollbar { display: none; }
-        select option { background: #142338; color: #EAF1F8; }
+        select option { background: #192920; color: #F0F6F1; }
       `}</style>
     </div>
   );
@@ -1261,7 +1238,7 @@ function DiagnoseInner() {
 
 export default function DiagnosePage() {
   return (
-    <Suspense fallback={<div style={{ minHeight:"100vh", background:"#0B1220" }} />}>
+    <Suspense fallback={<div style={{ minHeight:"100vh", background:"#0D1712" }} />}>
       <DiagnoseInner />
     </Suspense>
   );

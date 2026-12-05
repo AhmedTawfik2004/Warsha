@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Navbar from "../components/Navbar";
-import { t, type Lang } from "../lib/translations";
+import useDirectoryShops from "../lib/useDirectoryShops";
+import { t, CATEGORIES, type Lang } from "../lib/translations";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -66,6 +67,7 @@ const HOW = {
 
 export default function AboutPage() {
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
+  const { shops } = useDirectoryShops();
   const tr = t[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
 
@@ -88,7 +90,7 @@ export default function AboutPage() {
         <div style={{ maxWidth: 680, margin: "0 auto" }}>
           <div style={{
             width: 64, height: 64, borderRadius: "var(--radius-lg)",
-            background: "var(--accent)", color: "#fff",
+            background: "var(--accent)", color: "var(--text-inverse)",
             display: "flex", alignItems: "center", justifyContent: "center",
             fontWeight: 900, fontSize: 28, margin: "0 auto 20px",
           }} aria-hidden="true">W</div>
@@ -157,8 +159,8 @@ export default function AboutPage() {
         <div style={{ maxWidth: 700, margin: "0 auto" }}>
           <div style={{ display: "flex", justifyContent: "center", gap: 48, flexWrap: "wrap", textAlign: "center" }}>
             {[
-              { v: lang === "ar" ? "٦٠٠+" : "67+", l: lang === "ar" ? "ورشة مضافة" : "Workshops listed" },
-              { v: lang === "ar" ? "١٣" : "12",     l: lang === "ar" ? "تخصص" : "Specialisations" },
+              { v: new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-US").format(shops.length), l: lang === "ar" ? "ورشة في الدليل" : "Workshops listed" },
+              { v: new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-US").format(CATEGORIES.length), l: lang === "ar" ? "تخصص" : "Specialisations" },
               { v: lang === "ar" ? "٢٠٢٦" : "2026", l: lang === "ar" ? "سنة التأسيس" : "Founded" },
               { v: lang === "ar" ? "مجاناً" : "Free", l: lang === "ar" ? "خلال البيتا" : "During beta" },
             ].map(s => (

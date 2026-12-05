@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { t, CATEGORIES, FEATURED_SHOPS, type Lang } from "./lib/translations";
+import { t, CATEGORIES, type Lang } from "./lib/translations";
 import Navbar from "./components/Navbar";
 import RatingStars from "./components/RatingStars";
+import ShopMark from "./components/ShopMark";
+import useDirectoryShops, { getDirectoryChatHref, getDirectoryShopHref } from "./lib/useDirectoryShops";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -252,8 +254,20 @@ export default function HomePage() {
     toggleLang,
     mounted,
   } = useThemeAndLang();
+  const { shops } = useDirectoryShops();
 
   const tr = t[lang];
+  const databaseFeatured = shops.filter(shop => shop.source === "database").slice(-4);
+  const staticFeatured = shops.filter(shop =>
+    shop.source === "seed" && shop.rating >= 4.7
+  ).filter(shop =>
+    !databaseFeatured.some(databaseShop =>
+      databaseShop.name.trim().toLocaleLowerCase() === shop.name.trim().toLocaleLowerCase()
+      && databaseShop.area.en.trim().toLocaleLowerCase() === shop.area.en.trim().toLocaleLowerCase()
+    )
+  );
+  const featuredShops = [...databaseFeatured, ...staticFeatured].slice(0, 4);
+  const areaCount = new Set(shops.map(shop => shop.area.en.trim().toLocaleLowerCase())).size;
 
   const dir = lang === "ar" ? "rtl" : "ltr";
 
@@ -605,18 +619,18 @@ export default function HomePage() {
         >
           {[
             {
-              value: "67+",
+              value: String(shops.length),
               label:
                 lang === "ar"
                   ? "ورشة متاحة"
                   : "Verified workshops",
             },
             {
-              value: "4",
+              value: String(areaCount),
               label: lang === "ar" ? "مناطق" : "Areas",
             },
             {
-              value: "12",
+              value: String(CATEGORIES.length),
               label:
                 lang === "ar"
                   ? "تخصص"
@@ -786,7 +800,7 @@ export default function HomePage() {
                       color: "var(--text-tertiary)",
                     }}
                   >
-                    {cat.count[lang]} {tr.shopUnit}
+                    {shops.filter(shop => shop.category === cat.id).length} {tr.shopUnit}
                   </div>
                 </div>
               </Link>
@@ -869,15 +883,12 @@ export default function HomePage() {
                 "repeat(auto-fill, minmax(280px, 1fr))",
             }}
           >
-            {FEATURED_SHOPS.map((shop) => {
-              const cat = CATEGORIES.find(
-                (category) =>
-                  category.id === (shop as any).category
-              );
+            {featuredShops.map((shop) => {
+              const cat = CATEGORIES.find(category => category.id === shop.category);
 
               return (
                 <div
-                  key={shop.id}
+                  key={shop.directoryKey}
                   style={{
                     background: "var(--bg-card)",
                     border: "1px solid var(--border)",
@@ -885,14 +896,8 @@ export default function HomePage() {
                     padding: 20,
                   }}
                 >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      justifyContent: "space-between",
-                      marginBottom: 15,
-                    }}
-                  >
+                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 15 }}>
+                    <ShopMark name={shop.name} accent={cat?.accent ?? "#60D394"} logoUrl={"logo_url" in shop ? shop.logo_url : null} size={48} />
                     <div
                       style={{
                         minWidth: 0,
@@ -920,28 +925,6 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    <div
-                      style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: 11,
-
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-
-                        background:
-                          "var(--accent-muted)",
-                        border:
-                          "1px solid var(--accent-border)",
-
-                        fontSize: 18,
-                        flexShrink: 0,
-                        marginInlineStart: 12,
-                      }}
-                    >
-                      {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
-                    </div>
                   </div>
 
                   <div
@@ -1014,7 +997,7 @@ export default function HomePage() {
                     }}
                   >
                     <Link
-                      href={`/chat?shop=${shop.id}`}
+                      href={getDirectoryChatHref(shop)}
                       style={{
                         flex: 1,
                         padding: "10px 0",
@@ -1041,7 +1024,7 @@ export default function HomePage() {
                     </Link>
 
                     <Link
-                      href={`/shop/${shop.id}`}
+                      href={getDirectoryShopHref(shop)}
                       style={{
                         flex: 1,
                         padding: "10px 0",

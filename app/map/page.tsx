@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Navbar from "../components/Navbar";
-import { t, CATEGORIES, SHOPS, type Lang } from "../lib/translations";
+import useDirectoryShops from "../lib/useDirectoryShops";
+import { t, CATEGORIES, type Lang } from "../lib/translations";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -82,8 +83,9 @@ export default function MapPage() {
   const tr = t[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
+  const { shops } = useDirectoryShops();
 
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showList, setShowList] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -107,12 +109,16 @@ export default function MapPage() {
   const bgBase      = isDark ? "#111A1A" : "#F0ECE4";
   const bgPanel     = isDark ? "#162020" : "#F8F5EF";
 
-  const mapShops = useMemo(() => SHOPS.map(s => ({
-    id: s.id, name: s.name, area: s.area, rating: s.rating, reviews: s.reviews,
-    lat: s.lat, lng: s.lng,
-    accent: CATEGORIES.find(c => c.id === s.category)?.accent ?? "#2D6A6F",
-    category: s.category, phone: s.phone,
-  })), []);
+  const mapShops = useMemo(() => shops.flatMap(s => {
+    if (s.lat === null || s.lng === null) return [];
+    return [{
+      directoryKey: s.directoryKey, source: s.source,
+      id: s.id, name: s.name, area: s.area, rating: s.rating, reviews: s.reviews,
+      lat: s.lat, lng: s.lng,
+      accent: CATEGORIES.find(c => c.id === s.category)?.accent ?? "#2D6A6F",
+      category: s.category, phone: s.phone,
+    }];
+  }), [shops]);
 
   const filteredShops = useMemo(() => {
     let shops = mapShops;
@@ -223,11 +229,11 @@ export default function MapPage() {
               </div>
             ) : filteredShops.map(shop => {
               const cat = CATEGORIES.find(c => c.id === shop.category);
-              const isSelected = selectedId === shop.id;
+              const isSelected = selectedId === shop.directoryKey;
               const catName = lang === "ar" ? cat?.ar : cat?.en;
               return (
-                <button key={shop.id}
-                  onClick={() => { setSelectedId(shop.id); setShowList(false); }}
+                <button key={shop.directoryKey}
+                  onClick={() => { setSelectedId(shop.directoryKey); setShowList(false); }}
                   style={{
                     width: "100%", textAlign: dir === "rtl" ? "right" : "left", direction: dir,
                     display: "flex", alignItems: "center", gap: 11, padding: "10px 14px",
@@ -284,8 +290,8 @@ export default function MapPage() {
           {filteredShops.map(shop => {
             const cat = CATEGORIES.find(c => c.id === shop.category);
             return (
-              <button key={shop.id}
-                onClick={() => { setSelectedId(shop.id); setShowList(false); }}
+              <button key={shop.directoryKey}
+                onClick={() => { setSelectedId(shop.directoryKey); setShowList(false); }}
                 style={{ width: "100%", textAlign: dir === "rtl" ? "right" : "left", direction: dir, display: "flex", alignItems: "center", gap: 12, padding: "13px 16px", cursor: "pointer", fontFamily: "inherit", background: "transparent", border: "none", borderBottom: `1px solid ${border}` }}
               >
                 <div style={{ width: 8, height: 8, borderRadius: "50%", flexShrink: 0, background: cat?.accent ?? accent }} />

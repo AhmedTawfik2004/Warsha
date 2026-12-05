@@ -102,12 +102,12 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
   const [loggingOut, setLoggingOut] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const bg = isDark ? "rgba(11,18,32,0.96)" : "rgba(255,255,255,0.97)";
-  const textPrimary = isDark ? "#EAF1F8" : "#111110";
-  const textSecondary = isDark ? "rgba(218,229,240,.76)" : "rgba(0,0,0,.55)";
-  const borderColor = isDark ? "rgba(180,198,218,.14)" : "rgba(0,0,0,.08)";
-  const cardBg = isDark ? "#142338" : "#ffffff";
-  const accent = isDark ? "#5BD6C2" : "#146C63";
+  const bg = isDark ? "rgba(13,23,18,0.97)" : "rgba(255,255,255,0.97)";
+  const textPrimary = isDark ? "#F0F6F1" : "#111110";
+  const textSecondary = isDark ? "rgba(220,236,225,.78)" : "rgba(0,0,0,.55)";
+  const borderColor = isDark ? "rgba(190,216,197,.16)" : "rgba(0,0,0,.08)";
+  const cardBg = isDark ? "#192920" : "#ffffff";
+  const accent = isDark ? "#60D394" : "#146C63";
 
   useEffect(() => {
     getCurrentUser()
@@ -181,14 +181,23 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
         <Link
           href="/"
           aria-label={safeLang === "ar" ? "ورشة" : "Warsha"}
-          style={{ display: "flex", alignItems: "center", flexShrink: 0 }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            flexShrink: 0,
+            padding: isDark ? "5px 9px" : 0,
+            borderRadius: 10,
+            background: isDark ? "rgba(96,211,148,.09)" : "transparent",
+            border: isDark ? "1px solid rgba(96,211,148,.24)" : "1px solid transparent",
+            boxShadow: isDark ? "0 4px 14px rgba(0,0,0,.18)" : "none",
+          }}
         >
           <Image
             src={safeLang === "ar" ? "/warsha-logo-ar.png" : "/warsha-logo-en.png"}
             alt=""
             width={safeLang === "ar" ? 914 : 607}
             height={safeLang === "ar" ? 331 : 175}
-            style={{ width: "auto", height: 34, display: "block", flexShrink: 0 }}
+            style={{ width: "auto", height: 34, display: "block", flexShrink: 0, filter: isDark ? "brightness(0) invert(1)" : "none" }}
           />
         </Link>
 
@@ -236,7 +245,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
                     {user.profile?.avatar_url ? (
                       <img src={user.profile.avatar_url} alt="" width={20} height={20} style={{ borderRadius: "50%", objectFit: "cover" }} />
                     ) : (
-                      <div style={{ width: 20, height: 20, borderRadius: "50%", background: accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 800 }}>{initials}</div>
+                      <div style={{ width: 20, height: 20, borderRadius: "50%", background: accent, color: isDark ? "#0B1710" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 800 }}>{initials}</div>
                     )}
                     <span style={{ fontSize: 13, fontWeight: 600, color: textPrimary, maxWidth: 72, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{firstName}</span>
                     <span style={{ fontSize: 9, color: textSecondary, transform: dropdownOpen ? "rotate(180deg)" : "none", transition: "transform .2s", display: "block" }}>▾</span>
@@ -288,7 +297,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
           )}
 
           {/* List shop CTA — desktop only */}
-          <Link href="/list-shop" className="warsha-desktop-nav" style={{ height: 32, padding: "0 14px", borderRadius: 8, background: accent, color: "#fff", display: "flex", alignItems: "center", fontSize: 13, fontWeight: 700, boxShadow: `0 2px 10px ${accent}55`, flexShrink: 0 }}
+          <Link href="/list-shop" className="warsha-desktop-nav" style={{ height: 32, padding: "0 14px", borderRadius: 8, background: accent, color: isDark ? "#0B1710" : "#fff", display: "flex", alignItems: "center", fontSize: 13, fontWeight: 700, boxShadow: `0 2px 10px ${accent}55`, flexShrink: 0 }}
             onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.opacity = "0.85"}
             onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.opacity = "1"}
           >{tr.navRegisterCta}</Link>
@@ -316,7 +325,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
           <div style={{ padding: "16px 20px", borderBottom: `1px solid ${borderColor}` }}>
             {user && (
               <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", marginBottom: 8 }}>
-                <div style={{ width: 40, height: 40, borderRadius: "50%", background: accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}>{initials}</div>
+                <div style={{ width: 40, height: 40, borderRadius: "50%", background: accent, color: isDark ? "#0B1710" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}>{initials}</div>
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: textPrimary }}>{user.profile?.full_name ?? user.email}</div>
                   <div style={{ fontSize: 12, color: textSecondary }}>{user.profile?.role === "shop_owner" ? (safeLang === "ar" ? "صاحب ورشة" : "Shop owner") : (safeLang === "ar" ? "صاحب سيارة" : "Car owner")}</div>
@@ -333,7 +342,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
           </div>
 
           <div style={{ padding: "16px 20px" }}>
-            <Link href="/list-shop" onClick={() => setMobileMenuOpen(false)} style={{ display: "block", padding: "14px 0", textAlign: "center", background: accent, color: "#fff", borderRadius: 12, fontSize: 15, fontWeight: 700, marginBottom: 12 }}>
+            <Link href="/list-shop" onClick={() => setMobileMenuOpen(false)} style={{ display: "block", padding: "14px 0", textAlign: "center", background: accent, color: isDark ? "#0B1710" : "#fff", borderRadius: 12, fontSize: 15, fontWeight: 700, marginBottom: 12 }}>
               {tr.navRegisterCta}
             </Link>
 

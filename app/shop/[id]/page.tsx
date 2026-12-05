@@ -1,18 +1,20 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Navbar from "../../components/Navbar";
-import { t, CATEGORIES, SHOPS, type Lang } from "../../lib/translations";
+import ShopMark from "../../components/ShopMark";
+import useDirectoryShops, { getDirectoryShopHref } from "../../lib/useDirectoryShops";
+import { t, CATEGORIES, type Lang } from "../../lib/translations";
 import RatingStars from "../../components/RatingStars";
 
 function useThemeAndLang() {
-  const [theme, setTheme] = useState<"dark" | "light">("light");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [lang, setLang] = useState<Lang>("ar");
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    const th = (localStorage.getItem("warsha-theme") as "dark" | "light") || "light";
+    const th = (localStorage.getItem("warsha-theme") as "dark" | "light") || "dark";
     const ln = (localStorage.getItem("warsha-lang") as Lang) || "ar";
     setTheme(th); setLang(ln); setMounted(true);
   }, []);
@@ -132,31 +134,42 @@ const DEFAULT_EXTRAS = {
   aboutAr: "ورشة محلية موثوقة تخدم المجتمع بخدمات سيارات عالية الجودة.",
 };
 
-export default function ShopDetailPage() {
+function ShopDetailContent() {
   const params = useParams();
   const shopId = Number(params?.id);
+  const searchParams = useSearchParams();
+  const requestedSource = searchParams.get("source");
+  const { shops, isLoading: shopsLoading } = useDirectoryShops();
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
   const tr = t[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
   const [activePhoto, setActivePhoto] = useState(0);
+  const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
+  const [selectedPhotos, setSelectedPhotos] = useState<File[]>([]);
+  const [photoUploadError, setPhotoUploadError] = useState("");
+  const [photoUploadState, setPhotoUploadState] = useState<"idle" | "sending" | "sent">("idle");
 
-  // Teal design tokens
-  const bg          = isDark ? "#0F1414" : "#FAF7F2";
-  const bgSecondary = isDark ? "#141D1E" : "#F0EBE1";
-  const surface     = isDark ? "#1F2A2E" : "#ffffff";
-  const textPri     = isDark ? "#EAECE9" : "#231F1A";
-  const textSec     = isDark ? "rgba(234,236,233,.55)" : "rgba(35,31,26,.55)";
-  const textTer     = isDark ? "rgba(234,236,233,.35)" : "rgba(35,31,26,.35)";
-  const border      = isDark ? "rgba(234,236,233,.08)" : "rgba(214,208,196,.72)";
-  const accent      = isDark ? "#6E7F77" : "#214E4F";
-  const accentMuted = isDark ? "rgba(110,127,119,.13)" : "rgba(33,78,79,.08)";
-  const accentBorder= isDark ? "rgba(110,127,119,.3)"  : "rgba(33,78,79,.2)";
-  const accentHover = isDark ? "rgba(110,127,119,.22)" : "rgba(33,78,79,.13)";
+  const bg          = isDark ? "#0D1712" : "#FAF7F2";
+  const bgSecondary = isDark ? "#14211A" : "#F0EBE1";
+  const surface     = isDark ? "#192920" : "#ffffff";
+  const textPri     = isDark ? "#F0F6F1" : "#231F1A";
+  const textSec     = isDark ? "#B6C7BB" : "rgba(35,31,26,.68)";
+  const textTer     = isDark ? "#94A89A" : "rgba(35,31,26,.55)";
+  const border      = isDark ? "rgba(190,216,197,.13)" : "rgba(214,208,196,.72)";
+  const accent      = isDark ? "#60D394" : "#146C63";
+  const accentMuted = isDark ? "rgba(96,211,148,.14)" : "rgba(20,108,99,.08)";
+  const accentBorder= isDark ? "rgba(96,211,148,.34)" : "rgba(20,108,99,.2)";
+  const accentHover = isDark ? "rgba(96,211,148,.17)" : "rgba(20,108,99,.13)";
 
   if (!mounted) return null;
 
-  const shop = SHOPS.find(s => s.id === shopId);
+  const shop = shops.find(s => s.id === shopId && (!requestedSource || s.source === requestedSource));
+  if (!shop && shopsLoading) {
+    return <div style={{ minHeight: "100vh", background: bg, color: textSec, display: "grid", placeItems: "center" }}>
+      {lang === "ar" ? "جارٍ تحميل الورشة..." : "Loading workshop..."}
+    </div>;
+  }
   if (!shop) {
     return (
       <div style={{ minHeight: "100vh", background: bg, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 24 }}>
@@ -164,7 +177,7 @@ export default function ShopDetailPage() {
           <p style={{ fontSize: 18, fontWeight: 700, color: textPri, marginBottom: 12 }}>
             {lang === "ar" ? "الورشة غير موجودة" : "Shop not found"}
           </p>
-          <Link href="/workshops" style={{ display: "inline-block", padding: "10px 20px", background: accent, color: "#fff", borderRadius: 10, fontSize: 13, textDecoration: "none", fontWeight: 700 }}>
+          <Link href="/workshops" style={{ display: "inline-block", padding: "10px 20px", background: accent, color: isDark ? "#0B1710" : "#fff", borderRadius: 10, fontSize: 13, textDecoration: "none", fontWeight: 700 }}>
             {lang === "ar" ? "تصفح الورش" : "Browse workshops"}
           </Link>
         </div>
@@ -172,9 +185,75 @@ export default function ShopDetailPage() {
     );
   }
 
+  const handlePhotoSelection = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    const totalSize = files.reduce((total, file) => total + file.size, 0);
+    const acceptedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+    if (files.length > 5) {
+      setSelectedPhotos([]);
+      setPhotoUploadError(lang === "ar" ? "اختر حتى ٥ صور فقط." : "Choose up to 5 photos.");
+    } else if (files.some(file => !acceptedTypes.has(file.type))) {
+      setSelectedPhotos([]);
+      setPhotoUploadError(lang === "ar" ? "استخدم صور JPG أو PNG أو WebP فقط." : "Use JPG, PNG, or WebP photos only.");
+    } else if (files.some(file => file.size === 0 || file.size > 4 * 1024 * 1024) || totalSize > 4 * 1024 * 1024) {
+      setSelectedPhotos([]);
+      setPhotoUploadError(lang === "ar" ? "يجب ألا يتجاوز حجم الصورة ٤ ميجابايت والإجمالي ٤ ميجابايت." : "Each photo must be under 4 MB and the total under 4 MB.");
+    } else {
+      setSelectedPhotos(files);
+      setPhotoUploadError("");
+    }
+
+    event.currentTarget.value = "";
+  };
+
+  const handlePhotoSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedPhotos.length || photoUploadState === "sending") return;
+
+    setPhotoUploadState("sending");
+    setPhotoUploadError("");
+    const formData = new FormData();
+    formData.append("shopName", shop.name);
+    formData.append("area", shop.area[lang]);
+    formData.append("website", "");
+    selectedPhotos.forEach(file => formData.append("photos", file));
+
+    try {
+      const response = await fetch("/api/shop-photos", { method: "POST", body: formData });
+      const result = await response.json() as { error?: string; ok?: boolean };
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || "Photo submission failed.");
+      }
+      setPhotoUploadState("sent");
+    } catch (error) {
+      console.error("Shop photo submission failed:", error);
+      setPhotoUploadState("idle");
+      setPhotoUploadError(lang === "ar"
+        ? "تعذر إرسال الصور الآن. تحقق من اتصالك ثم حاول مرة أخرى."
+        : error instanceof Error ? error.message : "Photos could not be sent. Please try again.");
+    }
+  };
+
+  const closePhotoDialog = () => {
+    if (photoUploadState === "sending") return;
+    setPhotoDialogOpen(false);
+    setSelectedPhotos([]);
+    setPhotoUploadError("");
+    setPhotoUploadState("idle");
+  };
+
   const cat = CATEGORIES.find(c => c.id === shop.category);
   const rgb = hexRgb(cat?.accent ?? "#214E4F");
-  const extras = SHOP_EXTRAS[shopId] ?? DEFAULT_EXTRAS;
+  const extras = SHOP_EXTRAS[shopId] ?? (shop.source === "seed" ? DEFAULT_EXTRAS : {
+    photos: [],
+    reviews: [],
+    hours: "",
+    hoursAr: "",
+    about: "",
+    aboutAr: "",
+  });
+  const photos = shop.source === "database" ? shop.photos : extras.photos;
 
   return (
     <div dir={dir} style={{ minHeight: "100vh", background: bg, color: textPri, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
@@ -182,13 +261,21 @@ export default function ShopDetailPage() {
 
       {/* ── Photo gallery ── */}
       <div style={{ position: "relative", background: "#000", height: 300, overflow: "hidden" }}>
-        <img
-          key={activePhoto}
-          src={extras.photos[activePhoto]}
-          alt={shop.name}
-          style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.82, transition: "opacity .25s" }}
-          onError={e => { (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1625047509248-ec889cbff17f?w=900&q=80"; }}
-        />
+        {photos.length > 0 ? (
+          <img
+            key={activePhoto}
+            src={photos[activePhoto]}
+            alt={shop.name}
+            style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.82, transition: "opacity .25s" }}
+          />
+        ) : (
+          <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: isDark ? "radial-gradient(ellipse at center, rgba(96,211,148,.15), transparent 62%)" : "radial-gradient(ellipse at center, rgba(33,78,79,.14), transparent 62%)" }}>
+            <ShopMark name={shop.name} accent={cat?.accent ?? "#60D394"} logoUrl={shop.logo_url} size={88} />
+            <span style={{ color: "rgba(255,255,255,.72)", fontSize: 13, fontWeight: 600 }}>
+              {lang === "ar" ? "لا توجد صور مضافة بعد" : "Shop photos coming soon"}
+            </span>
+          </div>
+        )}
         {/* Gradient */}
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(0,0,0,.25) 0%, rgba(0,0,0,.6) 100%)", pointerEvents: "none" }} />
 
@@ -205,9 +292,9 @@ export default function ShopDetailPage() {
         </Link>
 
         {/* Photo dots */}
-        {extras.photos.length > 1 && (
+        {photos.length > 1 && (
           <div style={{ position: "absolute", bottom: 14, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 6 }}>
-            {extras.photos.map((_, i) => (
+            {photos.map((_, i) => (
               <button key={i} onClick={() => setActivePhoto(i)} style={{
                 width: i === activePhoto ? 22 : 7, height: 7, borderRadius: 99,
                 background: i === activePhoto ? "#fff" : "rgba(255,255,255,.45)",
@@ -218,9 +305,11 @@ export default function ShopDetailPage() {
         )}
 
         {/* Photo count chip */}
-        <div style={{ position: "absolute", bottom: 14, insetInlineEnd: 16, background: "rgba(0,0,0,.5)", backdropFilter: "blur(10px)", color: "#fff", padding: "4px 10px", borderRadius: 99, fontSize: 11, fontWeight: 600, border: "1px solid rgba(255,255,255,.15)" }}>
-           {extras.photos.length}
-        </div>
+        {photos.length > 0 && (
+          <div style={{ position: "absolute", bottom: 14, insetInlineEnd: 16, background: "rgba(0,0,0,.5)", backdropFilter: "blur(10px)", color: "#fff", padding: "4px 10px", borderRadius: 99, fontSize: 11, fontWeight: 600, border: "1px solid rgba(255,255,255,.15)" }}>
+            {photos.length}
+          </div>
+        )}
       </div>
 
       {/* ── Shop header ── */}
@@ -228,15 +317,7 @@ export default function ShopDetailPage() {
         <div style={{ maxWidth: 760, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
             {/* Icon */}
-            <div style={{
-              width: 62, height: 62, borderRadius: 18, flexShrink: 0,
-              background: `rgba(${rgb},.1)`, border: `1.5px solid rgba(${rgb},.22)`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontSize: 28, marginTop: -6,
-              boxShadow: `0 4px 18px rgba(${rgb},.18)`,
-            }}>
-              {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
-            </div>
+            <ShopMark name={shop.name} accent={cat?.accent ?? "#60D394"} logoUrl={shop.logo_url} size={62} />
 
             <div style={{ flex: 1 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 3 }}>
@@ -271,7 +352,7 @@ export default function ShopDetailPage() {
               {lang === "ar" ? "عن الورشة" : "About"}
             </h2>
             <p style={{ fontSize: 14, color: textSec, lineHeight: 1.72, margin: 0 }}>
-              {lang === "ar" ? extras.aboutAr : extras.about}
+              {shop.description || (lang === "ar" ? extras.aboutAr : extras.about) || (lang === "ar" ? "معلومات الورشة ستتوفر قريباً." : "Workshop details will be available soon.")}
             </p>
           </div>
 
@@ -299,7 +380,7 @@ export default function ShopDetailPage() {
             <div style={{ display: "grid", gap: 11 }}>
               {[
                 { icon: "", label: lang === "ar" ? "المنطقة"         : "Area",     val: shop.area[lang] },
-                { icon: "", label: lang === "ar" ? "مواعيد العمل"    : "Hours",    val: lang === "ar" ? extras.hoursAr : extras.hours },
+                ...(extras.hours ? [{ icon: "", label: lang === "ar" ? "مواعيد العمل" : "Hours", val: lang === "ar" ? extras.hoursAr : extras.hours }] : []),
                 { icon: "", label: lang === "ar" ? "التخصص"          : "Category", val: lang === "ar" ? cat?.ar : cat?.en },
                 { icon: "", label: lang === "ar" ? "التقييم"          : "Rating",   val: `${shop.rating} / 5` },
                 ...(shop.reviews > 0 ? [{ icon: "", label: lang === "ar" ? "عدد التقييمات" : "Reviews", val: String(shop.reviews) }] : []),
@@ -314,7 +395,7 @@ export default function ShopDetailPage() {
           </div>
 
           {/* Reviews */}
-          <div style={{ background: surface, borderRadius: 16, border: `1px solid ${border}`, padding: "18px 20px" }}>
+          {extras.reviews.length > 0 && <div style={{ background: surface, borderRadius: 16, border: `1px solid ${border}`, padding: "18px 20px" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <h2 style={{ fontSize: 11, fontWeight: 700, color: textTer, margin: 0, textTransform: "uppercase", letterSpacing: ".07em" }}>
                 {lang === "ar" ? "آراء العملاء" : "Customer Reviews"}
@@ -349,20 +430,19 @@ export default function ShopDetailPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Similar shops */}
-          {SHOPS.filter(s => s.category === shop.category && s.id !== shop.id).length > 0 && (
+          {shops.filter(s => s.category === shop.category && s.directoryKey !== shop.directoryKey).length > 0 && (
             <div style={{ background: surface, borderRadius: 16, border: `1px solid ${border}`, padding: "18px 20px" }}>
               <h2 style={{ fontSize: 11, fontWeight: 700, color: textTer, margin: "0 0 12px", textTransform: "uppercase", letterSpacing: ".07em" }}>
                 {lang === "ar" ? "ورش مشابهة" : "Similar Workshops"}
               </h2>
               <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-                {SHOPS.filter(s => s.category === shop.category && s.id !== shop.id).slice(0, 3).map(s => {
+                {shops.filter(s => s.category === shop.category && s.directoryKey !== shop.directoryKey).slice(0, 3).map(s => {
                   const sc = CATEGORIES.find(c => c.id === s.category);
-                  const sRgb = hexRgb(sc?.accent ?? "#214E4F");
                   return (
-                    <Link key={s.id} href={`/shop/${s.id}`} style={{
+                    <Link key={s.directoryKey} href={getDirectoryShopHref(s)} style={{
                       display: "flex", alignItems: "center", gap: 12, padding: "11px 13px",
                       borderRadius: 12, border: `1px solid ${border}`, textDecoration: "none",
                       transition: "all .15s",
@@ -370,9 +450,7 @@ export default function ShopDetailPage() {
                       onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = accentBorder; (e.currentTarget as HTMLAnchorElement).style.background = accentHover; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; (e.currentTarget as HTMLAnchorElement).style.background = "transparent"; }}
                     >
-                      <div style={{ width: 34, height: 34, borderRadius: 10, background: `rgba(${sRgb},.1)`, border: `1px solid rgba(${sRgb},.2)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, flexShrink: 0 }}>
-                        {sc ? (lang === "ar" ? sc.ar[0] : sc.en[0]) : ""}
-                      </div>
+                      <ShopMark name={s.name} accent={sc?.accent ?? "#60D394"} logoUrl={s.logo_url} size={34} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: textPri, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
                         <div style={{ fontSize: 11, color: textTer }}> {s.area[lang]}</div>
@@ -388,10 +466,103 @@ export default function ShopDetailPage() {
         </div>
       </section>
 
+      {photoDialogOpen && (
+        <div
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) closePhotoDialog();
+          }}
+          style={{
+            position:"fixed", inset:0, zIndex:300, display:"grid", placeItems:"center",
+            padding:20, background:"rgba(4,10,7,.72)", backdropFilter:"blur(8px)",
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="shop-photo-title"
+            aria-describedby="shop-photo-help"
+            style={{
+              width:"min(100%, 480px)", maxHeight:"min(90vh, 680px)", overflowY:"auto",
+              padding:24, borderRadius:20, background:surface, color:textPri,
+              border:`1px solid ${border}`, boxShadow:"0 24px 80px rgba(0,0,0,.4)",
+            }}
+          >
+            <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:16, marginBottom:18 }}>
+              <div>
+                <h2 id="shop-photo-title" style={{ fontSize:19, fontWeight:800, margin:"0 0 6px" }}>
+                  {lang === "ar" ? "إرسال صور الورشة" : "Send workshop photos"}
+                </h2>
+                <p id="shop-photo-help" style={{ fontSize:13, color:textSec, lineHeight:1.6, margin:0 }}>
+                  {lang === "ar"
+                    ? `أرسل صورًا لـ ${shop.name} لمراجعتها. حتى ٥ صور، بإجمالي ٤ ميجابايت.`
+                    : `Send photos for ${shop.name} for review. Up to 5 photos, 4 MB total.`}
+                </p>
+              </div>
+              <button type="button" onClick={closePhotoDialog} aria-label={lang === "ar" ? "إغلاق" : "Close"} style={{
+                width:34, height:34, flexShrink:0, borderRadius:10, border:`1px solid ${border}`,
+                color:textSec, background:"transparent", fontSize:20, cursor:"pointer",
+              }}>×</button>
+            </div>
+
+            {photoUploadState === "sent" ? (
+              <div role="status" style={{ padding:16, borderRadius:12, color:accent, background:accentMuted, border:`1px solid ${accentBorder}`, fontSize:14, lineHeight:1.6 }}>
+                {lang === "ar" ? "وصلت الصور إلى فريق وَرْشة للمراجعة. شكرًا لك!" : "Your photos were sent to Warsha for review. Thank you!"}
+              </div>
+            ) : (
+              <form onSubmit={handlePhotoSubmit} style={{ display:"grid", gap:14 }}>
+                <label style={{ display:"grid", gap:8, color:textSec, fontSize:13, fontWeight:650 }}>
+                  {lang === "ar" ? "اختر الصور" : "Choose photos"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={handlePhotoSelection}
+                    disabled={photoUploadState === "sending"}
+                    style={{ width:"100%", color:textSec, colorScheme:isDark ? "dark" : "light", fontSize:13, padding:12, borderRadius:11, border:`1px dashed ${accentBorder}`, background:bgSecondary }}
+                  />
+                </label>
+
+                {selectedPhotos.length > 0 && (
+                  <ul style={{ margin:0, paddingInlineStart:20, color:textSec, fontSize:12, lineHeight:1.8 }}>
+                    {selectedPhotos.map((file, index) => (
+                      <li key={`${file.name}-${file.lastModified}-${index}`}>{file.name}</li>
+                    ))}
+                  </ul>
+                )}
+                {photoUploadError && (
+                  <div>
+                    <p role="alert" style={{ margin:0, color:"#F87171", fontSize:13, lineHeight:1.5 }}>{photoUploadError}</p>
+                    {selectedPhotos.length > 0 && (
+                      <a
+                        href={`mailto:Warsha.Finder@gmail.com?subject=${encodeURIComponent(`Workshop photos: ${shop.name}`)}&body=${encodeURIComponent(`Please attach the selected photos for ${shop.name} (${shop.area[lang]}) and send them to Warsha for review.`)}`}
+                        style={{ display:"inline-block", marginTop:8, color:accent, fontSize:13, fontWeight:700, textDecoration:"underline" }}
+                      >
+                        {lang === "ar" ? "أرسلها عبر البريد وأرفق الصور يدويًا" : "Email instead (reattach the photos)"}
+                      </a>
+                    )}
+                  </div>
+                )}
+                <button type="submit" disabled={!selectedPhotos.length || photoUploadState === "sending"} style={{
+                  minHeight:46, padding:"11px 16px", border:0, borderRadius:11,
+                  background:!selectedPhotos.length || photoUploadState === "sending" ? textTer : accent,
+                  color:isDark ? "#0B1710" : "#fff", fontSize:14, fontWeight:750,
+                  cursor:!selectedPhotos.length || photoUploadState === "sending" ? "not-allowed" : "pointer",
+                }}>
+                  {photoUploadState === "sending"
+                    ? (lang === "ar" ? "جارٍ الإرسال..." : "Sending...")
+                    : (lang === "ar" ? "إرسال الصور" : "Send photos")}
+                </button>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
+
       {/* ── Sticky CTA bar ── */}
       <div style={{
         position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 100,
-        background: isDark ? "rgba(15,20,20,.97)" : "rgba(250,247,242,.97)",
+        background: isDark ? "rgba(13,23,18,.97)" : "rgba(250,247,242,.97)",
         borderTop: `1px solid ${border}`,
         backdropFilter: "blur(20px)",
         padding: "12px 20px",
@@ -399,9 +570,9 @@ export default function ShopDetailPage() {
       }}>
         <div style={{ maxWidth: 760, margin: "0 auto", display: "flex", gap: 10 }}>
           {/* Message button */}
-          <Link href={`/chat?shop=${shop.id}`} style={{
+          <Link href={`/chat?shop=${shop.id}&source=${shop.source}`} style={{
             flex: 1, padding: "13px 0", borderRadius: 12,
-            background: accent, color: "#fff",
+            background: accent, color: isDark ? "#0B1710" : "#fff",
             fontSize: 14, fontWeight: 700, textDecoration: "none", textAlign: "center", display: "block",
             boxShadow: `0 4px 18px rgba(33,78,79,.28)`,
             transition: "opacity .15s",
@@ -412,22 +583,22 @@ export default function ShopDetailPage() {
              {lang === "ar" ? "تواصل مع الورشة" : "Message this shop"}
           </Link>
 
-          {/* Send photos — native <a> so mailto works reliably */}
-          <a
-            href={`mailto:Warsha.Finder@gmail.com?subject=${encodeURIComponent(`Shop Photos — ${shop.name}`)}&body=${encodeURIComponent(lang === "ar" ? `السلام عليكم،\n\nأريد إرسال صور ورشتي:\n\nاسم الورشة: ${shop.name}\nالمنطقة: ${shop.area.ar}\n\nبرجاء إضافة الصور لصفحة الورشة على وَرْشة.\n\nشكراً` : `Hello,\n\nI'd like to send photos for my workshop:\n\nShop name: ${shop.name}\nArea: ${shop.area.en}\n\nPlease add them to the shop page on Warsha.\n\nThank you`)}`}
+          <button
+            type="button"
+            onClick={() => setPhotoDialogOpen(true)}
             style={{
               padding: "13px 16px", borderRadius: 12, flexShrink: 0,
               background: "transparent", border: `1px solid ${border}`,
               color: textSec, fontSize: 13, fontWeight: 600,
               display: "flex", alignItems: "center", gap: 6,
               transition: "all .15s", whiteSpace: "nowrap",
-              textDecoration: "none",
+              cursor:"pointer", fontFamily:"inherit",
             }}
-            onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = accentBorder; (e.currentTarget as HTMLAnchorElement).style.color = accent; (e.currentTarget as HTMLAnchorElement).style.background = accentMuted; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; (e.currentTarget as HTMLAnchorElement).style.color = textSec; (e.currentTarget as HTMLAnchorElement).style.background = "transparent"; }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = accentBorder; e.currentTarget.style.color = accent; e.currentTarget.style.background = accentMuted; }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor = border; e.currentTarget.style.color = textSec; e.currentTarget.style.background = "transparent"; }}
           >
              {lang === "ar" ? "إرسال صور" : "Send photos"}
-          </a>
+          </button>
         </div>
       </div>
 
@@ -439,5 +610,13 @@ export default function ShopDetailPage() {
         ::-webkit-scrollbar { display: none; }
       `}</style>
     </div>
+  );
+}
+
+export default function ShopDetailPage() {
+  return (
+    <Suspense fallback={<div style={{ minHeight:"100vh", background:"#0D1712" }} />}>
+      <ShopDetailContent />
+    </Suspense>
   );
 }

@@ -3,7 +3,9 @@
 import { useState, useEffect, useCallback, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import Navbar from "../components/Navbar";
-import { t, CATEGORIES, SHOPS, type Lang } from "../lib/translations";
+import ShopMark from "../components/ShopMark";
+import useDirectoryShops, { getDirectoryShopHref } from "../lib/useDirectoryShops";
+import { t, CATEGORIES, type Lang } from "../lib/translations";
 import { createClient } from "../lib/supabase";
 
 function useThemeAndLang() {
@@ -51,10 +53,9 @@ const BENEFITS = {
   ],
 };
 
-const RECENT_SHOPS = SHOPS.slice(-4);
-
 export default function ListShopPage() {
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
+  const { shops } = useDirectoryShops();
   const tr = t[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
 
@@ -74,12 +75,14 @@ export default function ListShopPage() {
     setError(null);
     try {
       const s = createClient();
+      const { data: { user } } = await s.auth.getUser();
       const { error: dbError } = await s.from("shop_requests").insert({
         name: form.name, owner: form.owner, phone: form.phone,
-        area: form.area, category: form.category, description: form.desc, status: "pending",
+        area: form.area, category: form.category, description: form.desc,
+        user_id: user?.id ?? null, status: "pending",
       });
       if (dbError) throw dbError;
-      fetch("/api/notify-shop-request", {
+      fetch("/api", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: form.name, owner: form.owner, phone: form.phone, area: form.area, category: form.category, description: form.desc }),
@@ -102,8 +105,8 @@ export default function ListShopPage() {
   if (!mounted) return null;
 
   const inputStyle: CSSProperties = {
-    width: "100%", padding: "12px 14px",
-    background: "var(--bg-secondary)", border: "1.5px solid var(--border)",
+    width: "100%", minHeight: 46, padding: "12px 14px",
+    background: "var(--bg)", border: "1.5px solid var(--border-strong)",
     borderRadius: "var(--radius-md)", color: "var(--text-primary)",
     fontSize: 14, fontFamily: "inherit", outline: "none",
     direction: dir, textAlign: dir === "rtl" ? "right" : "left",
@@ -121,40 +124,41 @@ export default function ListShopPage() {
       <Navbar lang={lang} theme={theme} onToggleLang={toggleLang} onToggleTheme={toggleTheme} />
 
       {/* Hero */}
-      <section style={{ padding: "40px 20px 32px", background: "var(--bg-secondary)", borderBottom: "1px solid var(--border)", textAlign: "center" }}>
+      <section style={{ padding: "52px 20px 42px", background: "radial-gradient(ellipse at 50% 0%, var(--accent-muted), transparent 68%), var(--bg-secondary)", borderBottom: "1px solid var(--border)", textAlign: "center" }}>
         <div style={{ maxWidth: 560, margin: "0 auto" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 14px", borderRadius: 99, marginBottom: 16, background: "var(--accent-muted)", border: "1px solid var(--accent-border)", color: "var(--accent)", fontSize: 12, fontWeight: 600 }}>
             {tr.formNote}
           </span>
-          <h1 style={{ fontSize: "clamp(22px, 5vw, 30px)", fontWeight: 800, color: "var(--text-primary)", margin: "0 0 10px", letterSpacing: "-0.02em" }}>
+          <h1 style={{ fontSize: "clamp(26px, 5vw, 36px)", fontWeight: 850, color: "var(--text-primary)", margin: "0 0 12px", letterSpacing: "-0.02em" }}>
             {tr.listShopTitle}
           </h1>
-          <p style={{ fontSize: 14, color: "var(--text-secondary)", margin: 0, lineHeight: 1.7 }}>
+          <p style={{ fontSize: 15, color: "var(--text-secondary)", margin: "0 auto", maxWidth: 540, lineHeight: 1.8 }}>
             {tr.listShopSubtitle}
           </p>
         </div>
       </section>
 
       {/* Benefits */}
-      <section style={{ padding: "24px 0", borderBottom: "1px solid var(--border)", overflowX: "auto" }}>
-        <div style={{ display: "flex", gap: 12, padding: "0 20px", minWidth: "max-content" }}>
+      <section style={{ padding: "22px 20px", borderBottom: "1px solid var(--border)", background: "var(--bg)" }}>
+        <div className="warsha-benefits-grid" style={{ gap: 12, maxWidth: 1080, margin: "0 auto" }}>
           {BENEFITS[lang].map((b, i) => (
-            <div key={i} style={{ padding: "16px 18px", borderRadius: 14, background: "var(--bg-card)", border: "1px solid var(--border)", minWidth: 180, maxWidth: 200 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", marginBottom: 4 }}>{b.title}</div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>{b.body}</div>
+            <div key={i} style={{ padding: "16px", borderRadius: 16, background: "var(--bg-card)", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
+              <div style={{ width: 28, height: 28, borderRadius: 9, background: "var(--accent-muted)", border: "1px solid var(--accent-border)", color: "var(--accent)", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 800, marginBottom: 12 }}>{i + 1}</div>
+              <div style={{ fontSize: 13, fontWeight: 750, color: "var(--text-primary)", marginBottom: 5 }}>{b.title}</div>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.7 }}>{b.body}</div>
             </div>
           ))}
         </div>
       </section>
 
       {/* Main */}
-      <section style={{ padding: "28px 20px 80px" }}>
+      <section style={{ padding: "36px 20px 80px" }}>
         <div style={{ maxWidth: 900, margin: "0 auto" }}>
-          <div style={{ display: "grid", gap: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }} className="warsha-list-grid">
+          <div style={{ display: "grid", gap: 24, gridTemplateColumns: "minmax(0,1.15fr) minmax(0,.85fr)" }} className="warsha-list-grid">
 
             {/* Form card */}
-            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 20, padding: "24px 20px" }}>
-              <h2 style={{ fontSize: 17, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 20px" }}>
+            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-strong)", borderRadius: 20, padding: "26px 24px", boxShadow: "var(--shadow-sm)" }}>
+              <h2 style={{ fontSize: 19, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 22px" }}>
                 {tr.listShopFormTitle}
               </h2>
 
@@ -172,7 +176,7 @@ export default function ListShopPage() {
                   
                   <a
                     href={photoEmailHref}
-                    style={{ display: "inline-block", padding: "11px 24px", background: "var(--accent)", color: "#fff", borderRadius: 10, fontSize: 13, fontWeight: 700, textDecoration: "none" }}
+                    style={{ display: "inline-block", padding: "11px 24px", background: "var(--accent)", color: "var(--text-inverse)", borderRadius: 10, fontSize: 13, fontWeight: 700, textDecoration: "none" }}
                   >
                     {lang === "ar" ? "ابعت صور الورشة" : "Send shop photos"}
                   </a>
@@ -264,18 +268,18 @@ export default function ListShopPage() {
 
             {/* Recent listings */}
             <div>
-              <h2 style={{ fontSize: 16, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 6px" }}>
+              <h2 style={{ fontSize: 18, fontWeight: 800, color: "var(--text-primary)", margin: "0 0 6px" }}>
                 {tr.listingsTitle}
               </h2>
               <p style={{ fontSize: 13, color: "var(--text-tertiary)", margin: "0 0 16px" }}>
                 {tr.listingsSubtitle}
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {RECENT_SHOPS.map(shop => {
+                {shops.slice(-4).map(shop => {
                   const cat = CATEGORIES.find(c => c.id === (shop as any).category);
                   const rgb = hexRgb(cat?.accent ?? "#2D6A6F");
                   return (
-                    <Link key={shop.id} href={"/shop/" + shop.id} style={{
+                    <Link key={shop.directoryKey} href={getDirectoryShopHref(shop)} style={{
                       display: "flex", alignItems: "center", gap: 12, padding: "14px 16px",
                       borderRadius: 14, background: "var(--bg-card)", border: "1px solid var(--border)",
                       textDecoration: "none", transition: "all .15s",
@@ -283,9 +287,7 @@ export default function ListShopPage() {
                       onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = "rgba(" + rgb + ",.4)"; (e.currentTarget as HTMLAnchorElement).style.transform = "translateY(-2px)"; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = "var(--border)"; (e.currentTarget as HTMLAnchorElement).style.transform = "translateY(0)"; }}
                     >
-                      <div style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(" + rgb + ",.1)", border: "1px solid rgba(" + rgb + ",.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>
-                        {cat ? (lang === "ar" ? cat.ar[0] : cat.en[0]) : ""}
-                      </div>
+                      <ShopMark name={shop.name} accent={cat?.accent ?? "#2D6A6F"} logoUrl={shop.logo_url} size={44} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shop.name}</div>
                         <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 2 }}>{shop.area[lang]}</div>
