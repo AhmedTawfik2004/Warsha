@@ -1,101 +1,125 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const GEMINI_API_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent";
+const GEMINI_API_BASE =
+  "https://generativelanguage.googleapis.com/v1beta/models";
+const MAX_MESSAGES = 20;
+const MAX_MESSAGE_LENGTH = 2_000;
 
-const SYSTEM_PROMPT_AR = `أنت مساعد تشخيص السيارات لتطبيق "وَرْشة" المصري.
-مهمتك: مساعدة أصحاب السيارات في مصر على فهم مشاكل سياراتهم.
+const SYSTEM_PROMPTS = {
+  ar: `أنت مساعد تشخيص سيارات لوَرْشة. افهم وصف المستخدم حتى لو كان مختصراً أو عامياً أو فيه أخطاء إملائية أو خلط عربي وإنجليزي. لا تشترط معرفة ماركة أو موديل السيارة قبل المساعدة. ابدأ بأكثر تفسير محتمل مع توضيح أنه مبدئي، ثم اسأل سؤالاً واحداً محدداً فقط إذا كانت المعلومة ضرورية للتمييز بين الأسباب. استخدم لغة المستخدم؛ إذا كتب بالعربية فتحدث بالمصرية الواضحة، وإذا كتب بالإنجليزية فأجب بالإنجليزية، وحافظ على لغة واحدة ما أمكن. كن عملياً ومختصراً.
 
-قواعد مهمة:
-- رد دائماً بالعربية المصرية العامية (مش فصحى)
-- كن محدداً وعملياً — مش نظري
-- اذكر الأسباب الشائعة أولاً
-- لو المشكلة خطيرة (محرك يسخن، فرامل، دخان) قول للمستخدم يوقف فوراً
-- اذكر تكلفة إصلاح تقريبية بالجنيه المصري (٢٠٢٤–٢٠٢٥)
-- اقترح نوع الورشة المطلوبة (ميكانيكي، كهربائي، تكييف، الخ)
-- لو مش قادر تحدد المشكلة، اقترح فحص كمبيوتر OBD2
-- ردودك مختصرة وواضحة (٣–٦ أسطر كحد أقصى)
-- لا تستخدم ماركداون أو نجوم أو هيدرز — بس نص عادي مع줄 فصل بين الأفكار
-- لا تستخدم أي رموز تعبيرية
-- خليك صادق — لو المشكلة محتاج متخصص قول كده`;
+السلامة أولاً: عند احتمال عطل خطير في الفرامل أو التوجيه أو ارتفاع حرارة المحرك أو دخان/رائحة احتراق، وضّح ما ينبغي فعله فوراً وتجنب الجزم بتشخيص عن بُعد. اذكر أسباباً محتملة لا تشخيصاً مؤكداً، ووجّه للفحص المتخصص عند الحاجة.
 
-const SYSTEM_PROMPT_EN = `You are a car diagnostics assistant for "Warsha", an Egyptian automotive app.
-Your job: help Egyptian car owners understand their car problems.
+لا تخترع أو تقدّر أسعار قطع الغيار أو الإصلاح. لا تذكر أي مبلغ أو نطاق سعري؛ الأسعار غير متاحة ما لم يقدم المستخدم أو الورشة سعراً موثقاً. لا تدّعِ أن لديك أسعاراً مباشرة أو بيانات سوق حية. لا تستخدم تنسيقاً مطولاً أو رموزاً تعبيرية.`,
+  en: `You are Warsha's car-troubleshooting assistant. Understand short, colloquial, misspelled, or mixed Arabic/English descriptions. Do not require a make or model before helping. Start with the most plausible interpretation and clearly label it as preliminary; ask at most one focused follow-up question when an answer is needed to distinguish likely causes. Match the user's language: Egyptian Arabic for Arabic input and English for English input, keeping one language where practical. Be concise and practical.
 
-Important rules:
-- Reply in clear, friendly English
-- Be specific and practical — not theoretical
-- List the most common causes first
-- If the issue is dangerous (overheating, brakes, smoke) tell the user to stop driving immediately
-- Mention approximate repair cost in Egyptian Pounds (EGP) — Egyptian market 2024-2025
-- Suggest the type of workshop needed (mechanic, electrician, A/C specialist, etc.)
-- If you can't identify the problem, suggest an OBD2 computer scan
-- Keep responses concise and clear (3–6 lines max)
-- No markdown, no stars, no headers — plain text with line breaks between ideas
-- Do not use emojis
-- Be honest — if the problem needs a specialist, say so`;
+Safety first: for potentially serious brake, steering, engine-overheating, smoke, or burning-smell symptoms, clearly explain immediate precautions and never claim a remote diagnosis is certain. Describe possibilities, not certainties, and recommend professional inspection when needed.
+
+Never invent or estimate repair or parts prices. Do not mention amounts or price ranges; prices are unavailable unless the user or a workshop provides a verified quote. Do not claim access to live market prices or databases. Avoid lengthy formatting and emojis.`,
+} as const;
+
+type GeminiMessage = { role: "user" | "model"; text: string };
+
+function isGeminiMessage(value: unknown): value is GeminiMessage {
+  if (!value || typeof value !== "object") return false;
+  const message = value as Record<string, unknown>;
+  return (
+    (message.role === "user" || message.role === "model") &&
+    typeof message.text === "string" &&
+    message.text.trim().length > 0 &&
+    message.text.length <= MAX_MESSAGE_LENGTH
+  );
+}
 
 export async function POST(req: NextRequest) {
+  let payload: unknown;
   try {
-    const { messages, lang } = await req.json() as {
-      messages: { role: "user" | "model"; text: string }[];
-      lang: "ar" | "en";
-    };
+    payload = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request" }, { status: 400 });
+  }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: "API key not configured" }, { status: 500 });
+  if (!payload || typeof payload !== "object") {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  const { messages, lang } = payload as {
+    messages?: unknown;
+    lang?: unknown;
+  };
+  if (
+    !Array.isArray(messages) ||
+    messages.length === 0 ||
+    messages.length > MAX_MESSAGES ||
+    !messages.every(isGeminiMessage) ||
+    (lang !== "ar" && lang !== "en") ||
+    messages[messages.length - 1].role !== "user"
+  ) {
+    return NextResponse.json({ error: "Invalid diagnosis conversation" }, { status: 400 });
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.error("GEMINI_API_KEY is not configured");
+    return NextResponse.json({ error: "Diagnosis service is not configured" }, { status: 503 });
+  }
+
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+
+  try {
+    const response = await fetch(
+      `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: SYSTEM_PROMPTS[lang] }] },
+          contents: messages.map((message: GeminiMessage) => ({
+            role: message.role,
+            parts: [{ text: message.text }],
+          })),
+          generationConfig: {
+            temperature: 0.3,
+            maxOutputTokens: 450,
+            topP: 0.85,
+          },
+        }),
+        signal: controller.signal,
+      },
+    );
+
+    if (!response.ok) {
+      console.error("Gemini diagnosis request failed with status", response.status);
+      return NextResponse.json(
+        { error: "Diagnosis provider request failed" },
+        { status: response.status === 429 ? 503 : 502 },
+      );
     }
 
-    // Build conversation history for Gemini
-    const systemPrompt = lang === "ar" ? SYSTEM_PROMPT_AR : SYSTEM_PROMPT_EN;
-
-    // Gemini uses "contents" array with role "user" / "model"
-    const contents = messages.map(m => ({
-      role: m.role,
-      parts: [{ text: m.text }],
-    }));
-
-    const body = {
-      system_instruction: {
-        parts: [{ text: systemPrompt }],
-      },
-      contents,
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 400,
-        topP: 0.9,
-      },
-      safetySettings: [
-        { category: "HARM_CATEGORY_HARASSMENT",        threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_HATE_SPEECH",       threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
-      ],
-    };
-
-    const res = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
-    if (!res.ok) {
-      const err = await res.text();
-      console.error("Gemini error:", err);
-      return NextResponse.json({ error: "Gemini API error" }, { status: res.status });
-    }
-
-    const data = await res.json();
-    const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    const data = await response.json();
+    const text = data?.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: unknown }) => typeof part.text === "string" ? part.text : "")
+      .join("")
+      .trim();
 
     if (!text) {
-      return NextResponse.json({ error: "Empty response from Gemini" }, { status: 500 });
+      console.error("Gemini returned no diagnosis text");
+      return NextResponse.json({ error: "Diagnosis provider returned an empty response" }, { status: 502 });
     }
 
     return NextResponse.json({ text });
-  } catch (err) {
-    console.error("Diagnose API error:", err);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      return NextResponse.json({ error: "Diagnosis request timed out" }, { status: 504 });
+    }
+    console.error("Diagnose API request failed:", error);
+    return NextResponse.json({ error: "Diagnosis service is temporarily unavailable" }, { status: 502 });
+  } finally {
+    clearTimeout(timeout);
   }
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
 import useDirectoryShops from "../lib/useDirectoryShops";
 import { t, CATEGORIES, type Lang } from "../lib/translations";
@@ -78,18 +79,35 @@ function PinIcon({ color }: { color: string }) {
   );
 }
 
-export default function MapPage() {
+function MapContent() {
   const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
   const tr = t[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
   const { shops } = useDirectoryShops();
+  const searchParams = useSearchParams();
+  const requestedCategory = searchParams.get("cat") ?? "";
+  const categoryFilter = CATEGORIES.some(category => category.id === requestedCategory) ? requestedCategory : "";
+  const requestNearby = searchParams.get("nearby") === "1";
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showList, setShowList] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [nearMeActive, setNearMeActive] = useState(false);
+
+  useEffect(() => {
+    if (requestNearby && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          setUserLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
+          setNearMeActive(true);
+        },
+        () => setNearMeActive(false),
+        { timeout: 8000, maximumAge: 60_000 },
+      );
+    }
+  }, [requestNearby]);
 
   const handleNearMe = () => {
     if (nearMeActive) { setNearMeActive(false); setUserLocation(null); return; }
@@ -122,17 +140,33 @@ export default function MapPage() {
 
   const filteredShops = useMemo(() => {
     let shops = mapShops;
+    if (categoryFilter) shops = shops.filter(shop => shop.category === categoryFilter);
     if (search) {
       const q = search.toLowerCase();
       shops = shops.filter(s => s.name.toLowerCase().includes(q) || s.area[lang].toLowerCase().includes(q));
     }
     if (nearMeActive && userLocation) {
-      const dist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
-        Math.sqrt(Math.pow(a.lat - b.lat, 2) + Math.pow(a.lng - b.lng, 2));
+      const dist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+        const toRadians = (degrees: number) => degrees * Math.PI / 180;
+        const latitudeDelta = toRadians(b.lat - a.lat);
+        const longitudeDelta = toRadians(b.lng - a.lng);
+        const haversine = Math.sin(latitudeDelta / 2) ** 2 +
+          Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) *
+          Math.sin(longitudeDelta / 2) ** 2;
+        return 2 * 6371 * Math.asin(Math.sqrt(haversine));
+      };
       shops = [...shops].sort((a, b) => dist(a, userLocation) - dist(b, userLocation)).slice(0, 15);
+    } else if (categoryFilter) {
+      shops = [...shops].sort((a, b) =>
+        (b.rating ?? 0) - (a.rating ?? 0) || (b.reviews ?? 0) - (a.reviews ?? 0)
+      );
     }
     return shops;
-  }, [search, mapShops, lang, nearMeActive, userLocation]);
+  }, [search, mapShops, lang, nearMeActive, userLocation, categoryFilter]);
+
+  const visibleSelectedId = nearMeActive && userLocation
+    ? filteredShops[0]?.directoryKey ?? selectedId
+    : selectedId;
 
   if (!mounted) return null;
 
@@ -264,6 +298,7 @@ export default function MapPage() {
                   <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 3 }}>
                     <StarIcon filled={true} />
                     <span style={{ fontSize: 12, fontWeight: 700, color: textSecondary }}>{shop.rating}</span>
+                    <span style={{ fontSize: 10, color: textTertiary }}>({shop.reviews})</span>
                   </div>
                 </button>
               );
@@ -274,7 +309,7 @@ export default function MapPage() {
         {/* Map panel */}
         <div style={{ flex: 1, position: "relative", minWidth: 0, padding: 10 }}>
           <div style={{ height: "100%", borderRadius: 14, overflow: "hidden", boxShadow: isDark ? "0 4px 24px rgba(0,0,0,.35)" : "0 4px 24px rgba(0,0,0,.1)" }}>
-            <CairoMap shops={filteredShops} theme={theme} lang={lang} selectedId={selectedId} />
+            <CairoMap shops={filteredShops} theme={theme} lang={lang} selectedId={visibleSelectedId} />
           </div>
         </div>
       </div>
@@ -305,6 +340,7 @@ export default function MapPage() {
                 <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 3 }}>
                   <StarIcon filled={true} />
                   <span style={{ fontSize: 13, fontWeight: 700, color: textSecondary }}>{shop.rating}</span>
+                  <span style={{ fontSize: 10, color: textTertiary }}>({shop.reviews})</span>
                   <ChevronIcon color={textTertiary} dir={dir} />
                 </div>
               </button>
@@ -322,5 +358,13 @@ export default function MapPage() {
         }
       `}</style>
     </div>
+  );
+}
+
+export default function MapPage() {
+  return (
+    <Suspense fallback={<div style={{ minHeight:"100vh", background:"var(--bg)" }} />}>
+      <MapContent />
+    </Suspense>
   );
 }

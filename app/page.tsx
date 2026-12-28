@@ -6,6 +6,7 @@ import { t, CATEGORIES, type Lang } from "./lib/translations";
 import Navbar from "./components/Navbar";
 import RatingStars from "./components/RatingStars";
 import ShopMark from "./components/ShopMark";
+import AdSenseSlot from "./components/AdSenseSlot";
 import useDirectoryShops, { getDirectoryChatHref, getDirectoryShopHref } from "./lib/useDirectoryShops";
 
 function useThemeAndLang() {
@@ -229,6 +230,7 @@ function handleSearch(query: string) {
   const lower = q.toLowerCase();
 
   const looksLikeProblem =
+    q.length > 0 ||
     q.split(" ").length > 2 ||
     PROBLEM_WORDS.some((word) => lower.includes(word));
 
@@ -330,18 +332,18 @@ export default function HomePage() {
           >
             {lang === "ar" ? (
               <>
-                ورشتك الصح،
+                إيه اللي محتاجاه عربيتك؟
                 <br />
                 <span style={{ color: "var(--accent)" }}>
-                  قريبة منك
+                  إحنا نساعدك
                 </span>
               </>
             ) : (
               <>
-                Find the right workshop,
+                Tell us what your car needs,
                 <br />
                 <span style={{ color: "var(--accent)" }}>
-                  near you
+                  we’ll help you
                 </span>
               </>
             )}
@@ -357,8 +359,8 @@ export default function HomePage() {
             }}
           >
             {lang === "ar"
-              ? "دليل شامل لورش السيارات في مدينتي، الشروق، والقاهرة الجديدة"
-              : "The complete guide to car workshops in Madinaty, Sherouk & New Cairo"}
+              ? "احكي عن أي صوت أو علامة أو خدمة محتاجها — حتى لو مش عارف اسم المشكلة"
+              : "Describe a sound, warning, or service you need — even if you don't know what it's called"}
           </p>
 
           {/* SEARCH */}
@@ -428,8 +430,8 @@ export default function HomePage() {
                 }}
                 placeholder={
                   lang === "ar"
-                    ? "ابحث — مثلاً: غسيل، تكييف، إطارات..."
-                    : "Search — e.g. oil change, AC, tyres..."
+                    ? "مثلاً: العربية بتترعش لما بفرمل..."
+                    : "Tell us what you notice — e.g. my car shakes when braking..."
                 }
                 style={{
                   flex: 1,
@@ -600,6 +602,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <AdSenseSlot lang={lang} />
 
       {/* STATS */}
       <section

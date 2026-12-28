@@ -1,5 +1,16 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Environment variables
+
+Set these in the deployment environment (or a local `.env.local` file):
+
+- `GEMINI_API_KEY` — server-only Gemini API key required for diagnosis.
+- `GEMINI_MODEL` — optional Gemini model override; defaults to `gemini-2.5-flash`.
+- `NEXT_PUBLIC_ADSENSE_CLIENT_ID` — AdSense publisher ID (`ca-pub-...`).
+- `NEXT_PUBLIC_ADSENSE_SLOT_ID` — responsive ad unit slot ID from AdSense.
+
+The AdSense slot is not rendered until both valid AdSense IDs are configured. The site owner must create the ad unit and complete Google's publisher approval before ads can serve.
+
 ## Getting Started
 
 First, run the development server:
