@@ -56,7 +56,7 @@ export default function LoginPage() {
           <span style={{ fontWeight:700, fontSize:16, color:"var(--text-primary)" }}>{lang==="ar"?"ورشة":"Warsha"}</span>
         </Link>
         <div style={{ display:"flex", gap:8 }}>
-          <button onClick={toggleLang} style={{ height:32, padding:"0 10px", borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", fontSize:12, fontWeight:600, color:"var(--text-secondary)", fontFamily:"inherit" }}>{tr.lang}</button>
+          <button onClick={toggleLang} style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", height:32, padding:"0 10px", lineHeight:1, borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", fontSize:12, fontWeight:600, color:"var(--text-secondary)", fontFamily:"inherit" }}>{tr.lang}</button>
           <button onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} style={{ width:32, height:32, borderRadius:8, background:"var(--bg-secondary)", border:"1px solid var(--border)", cursor:"pointer", display:"grid", placeItems:"center", color:"var(--text-secondary)" }}><ThemeIcon theme={theme} /></button>
         </div>
       </nav>

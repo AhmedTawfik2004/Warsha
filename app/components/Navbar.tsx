@@ -224,7 +224,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
 
           {/* Lang + Theme — desktop only */}
-          <button onClick={onToggleLang} className="warsha-desktop-nav" style={{ height: 32, padding: "0 10px", borderRadius: 8, background: "transparent", border: `1px solid ${borderColor}`, cursor: "pointer", fontSize: 12, fontWeight: 600, color: textSecondary, fontFamily: "inherit" }}>
+          <button onClick={onToggleLang} className="warsha-desktop-nav" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", height: 32, padding: "0 10px", lineHeight: 1, borderRadius: 8, background: "transparent", border: `1px solid ${borderColor}`, cursor: "pointer", fontSize: 12, fontWeight: 600, color: textSecondary, fontFamily: "inherit" }}>
             {safeLang === "ar" ? "EN" : "عربي"}
           </button>
           <button onClick={onToggleTheme} className="warsha-desktop-nav" style={{ width: 32, height: 32, borderRadius: 8, background: "transparent", border: `1px solid ${borderColor}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>

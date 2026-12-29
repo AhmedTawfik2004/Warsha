@@ -185,7 +185,7 @@ function ShopDetailContent() {
           <p style={{ fontSize: 18, fontWeight: 700, color: textPri, marginBottom: 12 }}>
             {lang === "ar" ? "الورشة غير موجودة" : "Shop not found"}
           </p>
-          <Link href="/workshops" style={{ display: "inline-block", padding: "10px 20px", background: accent, color: isDark ? "#0B1710" : "#fff", borderRadius: 10, fontSize: 13, textDecoration: "none", fontWeight: 700 }}>
+          <Link href="/workshops" style={{ display: "inline-block", padding: "10px 20px", background: accent, color: isDark ? "var(--text-inverse)" : "#fff", borderRadius: 10, fontSize: 13, textDecoration: "none", fontWeight: 700 }}>
             {lang === "ar" ? "تصفح الورش" : "Browse workshops"}
           </Link>
         </div>
@@ -277,7 +277,7 @@ function ShopDetailContent() {
           />
         ) : (
           <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "var(--bg-secondary)" }}>
-            <ShopMark name={shop.name} accent={cat?.accent ?? "#60D394"} logoUrl={shop.logo_url} size={88} />
+            <ShopMark name={shop.name} accent={cat?.accent ?? "#8AA9A2"} logoUrl={shop.logo_url} size={88} />
             <span style={{ color: "rgba(255,255,255,.72)", fontSize: 13, fontWeight: 600 }}>
               {lang === "ar" ? "لا توجد صور مضافة بعد" : "Shop photos coming soon"}
             </span>
@@ -328,7 +328,7 @@ function ShopDetailContent() {
           </div>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
             {/* Icon */}
-            <ShopMark name={shop.name} accent={cat?.accent ?? "#60D394"} logoUrl={shop.logo_url} size={62} />
+            <ShopMark name={shop.name} accent={cat?.accent ?? "#8AA9A2"} logoUrl={shop.logo_url} size={62} />
 
             <div style={{ flex: 1 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 3 }}>
@@ -477,7 +477,7 @@ function ShopDetailContent() {
                       onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = accentBorder; (e.currentTarget as HTMLAnchorElement).style.background = accentHover; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; (e.currentTarget as HTMLAnchorElement).style.background = "transparent"; }}
                     >
-                      <ShopMark name={s.name} accent={sc?.accent ?? "#60D394"} logoUrl={s.logo_url} size={34} />
+                      <ShopMark name={s.name} accent={sc?.accent ?? "#8AA9A2"} logoUrl={s.logo_url} size={34} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: textPri, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
                         <div style={{ fontSize: 11, color: textTer }}> {s.area[lang]}</div>
@@ -573,7 +573,7 @@ function ShopDetailContent() {
                 <button type="submit" disabled={!selectedPhotos.length || photoUploadState === "sending"} style={{
                   minHeight:46, padding:"11px 16px", border:0, borderRadius:11,
                   background:!selectedPhotos.length || photoUploadState === "sending" ? textTer : accent,
-                  color:isDark ? "#0B1710" : "#fff", fontSize:14, fontWeight:750,
+                  color:isDark ? "var(--text-inverse)" : "#fff", fontSize:14, fontWeight:750,
                   cursor:!selectedPhotos.length || photoUploadState === "sending" ? "not-allowed" : "pointer",
                 }}>
                   {photoUploadState === "sending"
@@ -589,7 +589,7 @@ function ShopDetailContent() {
       {/* ── Sticky CTA bar ── */}
       <div style={{
         position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 100,
-        background: isDark ? "rgba(13,23,18,.97)" : "rgba(250,247,242,.97)",
+        background: isDark ? "var(--bg-overlay)" : "rgba(250,247,242,.97)",
         borderTop: `1px solid ${border}`,
         backdropFilter: "blur(20px)",
         padding: "12px 20px",
@@ -599,7 +599,7 @@ function ShopDetailContent() {
           {/* Message button */}
           <Link href={`/chat?shop=${shop.id}&source=${shop.source}`} style={{
             flex: 1, padding: "13px 0", borderRadius: 12,
-            background: accent, color: isDark ? "#0B1710" : "#fff",
+            background: accent, color: isDark ? "var(--text-inverse)" : "#fff",
             fontSize: 14, fontWeight: 700, textDecoration: "none", textAlign: "center", display: "block",
             boxShadow: `0 4px 18px rgba(33,78,79,.28)`,
             transition: "opacity .15s",
@@ -649,7 +649,7 @@ function ShopDetailContent() {
 
 export default function ShopDetailPage() {
   return (
-    <Suspense fallback={<div style={{ minHeight:"100vh", background:"#0D1712" }} />}>
+    <Suspense fallback={<div style={{ minHeight:"100vh", background:"var(--bg)" }} />}>
       <ShopDetailContent />
     </Suspense>
   );

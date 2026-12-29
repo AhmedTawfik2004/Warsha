@@ -299,7 +299,7 @@ function MapContent() {
       </div>
 
       {locationError && (
-        <p role="alert" style={{ margin:0, padding:"7px 14px", background:isDark ? "#3A241E" : "#FFF0E8", color:isDark ? "#FFB39A" : "#9F3519", fontSize:12 }}>
+        <p role="alert" style={{ margin:0, padding:"7px 14px", background:isDark ? "rgba(203,139,132,.12)" : "#FFF0E8", color:isDark ? "var(--alert-text)" : "#9F3519", fontSize:12 }}>
           {locationError}
         </p>
       )}

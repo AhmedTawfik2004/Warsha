@@ -91,37 +91,38 @@ a {
 ────────────────────────────────────────────────────────────────────────────── */
 
 [data-theme="dark"] {
-  --accent:          #2A7570;
-  --accent-hover:    #347D77;
-  --accent-deep:     #1F625D;
-  --accent-muted:    rgba(42, 117, 112, 0.18);
-  --accent-muted-lg: rgba(42, 117, 112, 0.10);
-  --accent-border:   rgba(73, 151, 145, 0.38);
-  --accent-glow:     rgba(42, 117, 112, 0.12);
+  --accent:          #8AA9A2;
+  --accent-hover:    #9AB6AF;
+  --accent-deep:     #5E7E77;
+  --accent-muted:    rgba(138, 169, 162, 0.14);
+  --accent-muted-lg: rgba(138, 169, 162, 0.08);
+  --accent-border:   rgba(138, 169, 162, 0.32);
+  --accent-glow:     rgba(138, 169, 162, 0.08);
 
-  --bg:              #17191C;
-  --bg-secondary:    #1F2227;
-  --bg-card:         #25282D;
-  --bg-card-hover:   #2C3036;
-  --bg-overlay:      rgba(23, 25, 28, 0.96);
+  --bg:              #26292B;
+  --bg-secondary:    #2D3134;
+  --bg-card:         #34393D;
+  --bg-card-hover:   #3B4145;
+  --bg-overlay:      rgba(38, 41, 43, 0.96);
 
-  --text-primary:    #F0F1F2;
-  --text-secondary:  #C1C5CB;
-  --text-tertiary:   #9EA5AE;
-  --text-inverse:    #FFFFFF;
+  --text-primary:    #F0F1EE;
+  --text-secondary:  #CDD1CF;
+  --text-tertiary:   #AEB5B2;
+  --text-inverse:    #1D2624;
 
-  --border:          #343941;
-  --border-strong:   #464D56;
-  --border-accent:   rgba(73, 151, 145, 0.46);
-  --signal-amber-text: #F2B134;
-  --alert-text:      #FF7A70;
+  --border:          #464C4F;
+  --border-strong:   #586064;
+  --border-accent:   rgba(138, 169, 162, 0.42);
+  --signal-amber:    #D5B36F;
+  --signal-amber-text: #D5B36F;
+  --alert-text:      #E3978F;
 
-  --shadow-xs: 0 1px 2px rgba(0,0,0,0.42);
-  --shadow-sm: 0 1px 4px rgba(0,0,0,0.44), 0 2px 8px rgba(0,0,0,0.28);
-  --shadow-md: 0 4px 16px rgba(0,0,0,0.48), 0 1px 4px rgba(0,0,0,0.34);
-  --shadow-lg: 0 12px 40px rgba(0,0,0,0.56), 0 2px 8px rgba(0,0,0,0.4);
-  --shadow-xl: 0 24px 64px rgba(0,0,0,0.64), 0 4px 16px rgba(0,0,0,0.48);
-  --shadow-accent: 0 6px 20px rgba(42,117,112,0.18);
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.18);
+  --shadow-sm: 0 1px 4px rgba(0,0,0,0.20), 0 2px 8px rgba(0,0,0,0.12);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.22), 0 1px 4px rgba(0,0,0,0.14);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,0.26), 0 2px 8px rgba(0,0,0,0.16);
+  --shadow-xl: 0 24px 64px rgba(0,0,0,0.30), 0 4px 16px rgba(0,0,0,0.18);
+  --shadow-accent: 0 4px 14px rgba(138,169,162,0.08);
 }
 
 /* ─── BASE ───────────────────────────────────────────────────────────────── */

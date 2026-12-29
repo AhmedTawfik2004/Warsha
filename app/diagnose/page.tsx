@@ -974,7 +974,7 @@ function DiagnoseInner() {
           40% { transform: translateY(-6px); opacity: 1; }
         }
         ::-webkit-scrollbar { display: none; }
-        select option { background: #192920; color: #F0F6F1; }
+        select option { background: var(--bg-card); color: var(--text-primary); }
       `}</style>
     </div>
   );
@@ -982,7 +982,7 @@ function DiagnoseInner() {
 
 export default function DiagnosePage() {
   return (
-    <Suspense fallback={<div style={{ minHeight:"100vh", background:"#0D1712" }} />}>
+    <Suspense fallback={<div style={{ minHeight:"100vh", background:"var(--bg)" }} />}>
       <DiagnoseInner />
     </Suspense>
   );

@@ -63,11 +63,11 @@ function ChatInner() {
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
 
-  const bg      = isDark ? "#0F1414" : "#FAF7F2";
-  const surface = isDark ? "#1F2A2E" : "#ffffff";
-  const border  = isDark ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.08)";
-  const textPri = isDark ? "#EAECE9" : "#111110";
-  const textSec = isDark ? "rgba(234,236,233,.5)" : "rgba(0,0,0,.45)";
+  const bg      = isDark ? "var(--bg)" : "#FAF7F2";
+  const surface = isDark ? "var(--bg-card)" : "#ffffff";
+  const border  = isDark ? "var(--border)" : "rgba(0,0,0,.08)";
+  const textPri = isDark ? "var(--text-primary)" : "#111110";
+  const textSec = isDark ? "var(--text-secondary)" : "rgba(0,0,0,.45)";
 
   // Auto-open WhatsApp after 1.5 s when a specific shop is targeted
   useEffect(() => {
@@ -360,7 +360,7 @@ function ChatInner() {
                   ((e.currentTarget as HTMLDivElement).style.boxShadow = "none")
                 }
               >
-                <ShopMark name={s.name} accent={cat?.accent ?? "#60D394"} logoUrl={s.logo_url} size={44} />
+                <ShopMark name={s.name} accent={cat?.accent ?? "#8AA9A2"} logoUrl={s.logo_url} size={44} />
 
                 {/* Info */}
                 <div style={{ flex: 1, minWidth: 0 }}>

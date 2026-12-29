@@ -46,16 +46,16 @@ export default function CategoryPage() {
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
 
-  const bg = isDark ? "#0D1712" : "#ffffff";
-  const bgSecondary = isDark ? "#14211A" : "#f7f7f5";
-  const textPrimary = isDark ? "#EAF1F8" : "#111110";
-  const textSecondary = isDark ? "#A9B8C8" : "rgba(0,0,0,.5)";
-  const textTertiary = isDark ? "#8A9CAF" : "rgba(0,0,0,.42)";
-  const borderColor = isDark ? "rgba(180,198,218,.12)" : "rgba(0,0,0,.08)";
-  const cardBg = isDark ? "#192920" : "#ffffff";
-  const brandAccent = isDark ? "#60D394" : "#146C63";
-  const brandAccentMuted = isDark ? "rgba(96,211,148,.12)" : "rgba(20,108,99,.08)";
-  const brandAccentBorder = isDark ? "rgba(96,211,148,.28)" : "rgba(20,108,99,.2)";
+  const bg = isDark ? "var(--bg)" : "#ffffff";
+  const bgSecondary = isDark ? "var(--bg-secondary)" : "#f7f7f5";
+  const textPrimary = isDark ? "var(--text-primary)" : "#111110";
+  const textSecondary = isDark ? "var(--text-secondary)" : "rgba(0,0,0,.5)";
+  const textTertiary = isDark ? "var(--text-tertiary)" : "rgba(0,0,0,.42)";
+  const borderColor = isDark ? "var(--border)" : "rgba(0,0,0,.08)";
+  const cardBg = isDark ? "var(--bg-card)" : "#ffffff";
+  const brandAccent = isDark ? "var(--accent)" : "#146C63";
+  const brandAccentMuted = isDark ? "var(--accent-muted)" : "rgba(20,108,99,.08)";
+  const brandAccentBorder = isDark ? "var(--accent-border)" : "rgba(20,108,99,.2)";
 
   if (!mounted) return null;
 
@@ -67,7 +67,7 @@ export default function CategoryPage() {
           <p style={{ fontSize: 18, fontWeight: 700, color: textPrimary, marginBottom: 12 }}>
             {lang === "ar" ? "القسم غير موجود" : "Category not found"}
           </p>
-          <Link href="/" style={{ display: "inline-block", padding: "10px 20px", background: brandAccent, color: isDark ? "#0B1710" : "#fff", borderRadius: 10, fontSize: 13, textDecoration: "none", fontWeight: 700 }}>
+          <Link href="/" style={{ display: "inline-block", padding: "10px 20px", background: brandAccent, color: isDark ? "var(--text-inverse)" : "#fff", borderRadius: 10, fontSize: 13, textDecoration: "none", fontWeight: 700 }}>
             {tr.backToHome}
           </Link>
         </div>
@@ -151,8 +151,8 @@ export default function CategoryPage() {
                     ))}
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
-                    <Link href={getDirectoryChatHref(shop)} style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: brandAccent, color: isDark ? "#0B1710" : "#fff", fontSize: 13, fontWeight: 700, textDecoration: "none", textAlign: "center", display: "block" }}
-                      onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.background = isDark ? "#82E4AC" : "#0F554F"}
+                    <Link href={getDirectoryChatHref(shop)} style={{ flex: 1, padding: "10px 0", borderRadius: 10, background: brandAccent, color: isDark ? "var(--text-inverse)" : "#fff", fontSize: 13, fontWeight: 700, textDecoration: "none", textAlign: "center", display: "block" }}
+                      onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.background = isDark ? "var(--accent-hover)" : "#0F554F"}
                       onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.background = brandAccent}
                     >
                        {lang === "ar" ? "تواصل" : "Message"}
