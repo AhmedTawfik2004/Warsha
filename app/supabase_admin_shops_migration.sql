@@ -165,7 +165,7 @@ begin
 
   insert into public.shops (
     name, area_ar, area_en, category_id, rating, reviews,
-    lat, lng, phone, whatsapp, description
+    lat, lng, phone, description
   ) values (
     request_row.name,
     request_row.area,
@@ -175,7 +175,6 @@ begin
     0,
     null,
     null,
-    request_row.phone,
     request_row.phone,
     request_row.description
   )

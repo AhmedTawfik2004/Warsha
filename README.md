@@ -5,11 +5,15 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 Set these in the deployment environment (or a local `.env.local` file):
 
 - `GEMINI_API_KEY` — server-only Gemini API key required for diagnosis.
-- `GEMINI_MODEL` — optional Gemini model override; defaults to `gemini-2.5-flash`.
+- `GEMINI_MODEL` — optional Gemini model override; defaults to `gemini-3.5-flash-lite`. If the configured model is unavailable, diagnosis retries with the default.
 - `NEXT_PUBLIC_ADSENSE_CLIENT_ID` — AdSense publisher ID (`ca-pub-...`).
 - `NEXT_PUBLIC_ADSENSE_SLOT_ID` — responsive ad unit slot ID from AdSense.
 
 The AdSense slot is not rendered until both valid AdSense IDs are configured. The site owner must create the ad unit and complete Google's publisher approval before ads can serve.
+
+To sync the code shop catalog to Supabase, run `npm run seed:shops` with `SUPABASE_SERVICE_ROLE_KEY` set in your local `.env.local`. Keep that key server-side only; never prefix it with `NEXT_PUBLIC_` or commit it.
+
+Admin shop-request review requires the base and auth schemas, then `app/supabase_admin_shops_migration.sql` followed by `supabase_launch_migration.sql`, applied in the Supabase SQL Editor.
 
 ## Getting Started
 

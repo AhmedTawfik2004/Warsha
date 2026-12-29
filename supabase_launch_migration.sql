@@ -320,3 +320,87 @@ create policy "Shop owners can delete shop media" on storage.objects for delete 
         and p.shop_id::text = substring((storage.foldername(name))[1] from '^database-([0-9]+)$')
     )
   );
+
+create or replace function public.approve_shop_request(request_id bigint)
+returns public.shops
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  request_row public.shop_requests%rowtype;
+  created_shop public.shops%rowtype;
+  base_slug text;
+  new_slug text;
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.admin_users a where a.user_id = auth.uid()
+  ) then
+    raise exception 'Admin access required';
+  end if;
+
+  select * into request_row
+  from public.shop_requests
+  where id = request_id
+  for update;
+
+  if not found then
+    raise exception 'Shop request not found';
+  end if;
+  if request_row.status <> 'pending' then
+    raise exception 'Shop request is no longer pending';
+  end if;
+  if request_row.category is null or not exists (
+    select 1 from public.categories c where c.id = request_row.category
+  ) then
+    raise exception 'Shop request has an invalid category';
+  end if;
+
+  select * into created_shop
+  from public.shops s
+  where s.status = 'approved'
+    and lower(regexp_replace(btrim(s.name), '[[:space:]]+', ' ', 'g'))
+      = lower(regexp_replace(btrim(request_row.name), '[[:space:]]+', ' ', 'g'))
+    and lower(regexp_replace(btrim(coalesce(nullif(s.area_en, ''), s.area_ar, '')), '[[:space:]]+', ' ', 'g'))
+      = lower(regexp_replace(btrim(coalesce(request_row.area, '')), '[[:space:]]+', ' ', 'g'))
+  order by s.id
+  limit 1
+  for update;
+
+  if not found then
+    base_slug := 'shop-' || md5(
+      lower(regexp_replace(btrim(request_row.name), '[[:space:]]+', ' ', 'g'))
+      || '|'
+      || lower(regexp_replace(btrim(coalesce(request_row.area, '')), '[[:space:]]+', ' ', 'g'))
+    );
+    new_slug := base_slug;
+    if exists (select 1 from public.shops s where s.slug = new_slug) then
+      new_slug := base_slug || '-' || request_row.id::text;
+    end if;
+
+    insert into public.shops (
+      slug, status, name, area_ar, area_en, category_id, rating, reviews,
+      lat, lng, phone, description
+    ) values (
+      new_slug, 'approved', request_row.name, request_row.area, request_row.area,
+      request_row.category, 0, 0, null, null, request_row.phone, request_row.description
+    )
+    returning * into created_shop;
+  end if;
+
+  update public.shop_requests
+  set status = 'approved'
+  where id = request_id;
+
+  if request_row.user_id is not null then
+    update public.profiles
+    set shop_id = created_shop.id, role = 'shop_owner'
+    where id = request_row.user_id;
+  end if;
+
+  return created_shop;
+end;
+$$;
+
+revoke all on function public.approve_shop_request(bigint) from public;
+grant execute on function public.approve_shop_request(bigint) to authenticated;

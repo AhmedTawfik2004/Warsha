@@ -178,12 +178,12 @@ export default function AdminPage() {
         ? { ...r, status: "rejected", rejected_reason: rejectReason }
         : r));
       showToast(`✗ "${modalRef.name}" rejected`);
+      setRejectModal(null);
+      setRejectReason("");
     } catch (error) {
       showToast(error instanceof Error ? error.message : String(error), false);
     } finally {
       setActionLoading(null);
-      setRejectModal(null);
-      setRejectReason("");
     }
   };
 
@@ -338,7 +338,7 @@ export default function AdminPage() {
               }}
             />
             <div style={{ display:"flex", gap:10, marginTop:20, justifyContent:"flex-end" }}>
-              <button onClick={() => { setRejectModal(null); setRejectReason(""); }} style={{
+              <button onClick={() => { setRejectModal(null); setRejectReason(""); }} disabled={actionLoading === rejectModal.id} style={{
                 padding:"9px 20px", borderRadius:10, border:"1px solid #3A5143",
                 background:"transparent", color:"#B6C7BB", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"inherit"
               }}>Cancel</button>

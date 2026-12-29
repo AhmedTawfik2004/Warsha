@@ -104,38 +104,51 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Diagnosis service is not configured" }, { status: 503 });
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const defaultModel = "gemini-3.5-flash-lite";
+  const configuredModel = process.env.GEMINI_MODEL?.trim().replace(/^models\//, "");
+  const models = configuredModel && configuredModel !== defaultModel
+    ? [configuredModel, defaultModel]
+    : [defaultModel];
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
+  let streamOwnsTimeout = false;
 
   try {
-    const response = await fetch(
-      `${GEMINI_API_BASE}/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPTS[lang] }] },
-          contents: messages.map((message: GeminiMessage) => ({
-            role: message.role,
-            parts: [{ text: message.text }],
-          })),
-          generationConfig: {
-            temperature: 0.3,
-            maxOutputTokens: 350,
-            topP: 0.85,
+    let response: Response | undefined;
+    for (const [index, model] of models.entries()) {
+      response = await fetch(
+        `${GEMINI_API_BASE}/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
           },
-        }),
-        signal: controller.signal,
-      },
-    );
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: SYSTEM_PROMPTS[lang] }] },
+            contents: messages.map((message: GeminiMessage) => ({
+              role: message.role,
+              parts: [{ text: message.text }],
+            })),
+            generationConfig: {
+              temperature: 0.3,
+              maxOutputTokens: 350,
+              topP: 0.85,
+            },
+          }),
+          signal: controller.signal,
+        },
+      );
+      if (response.status !== 404 || index === models.length - 1) break;
+      await response.text();
+      console.warn("Configured Gemini model was not found; retrying with the default model.");
+    }
+
+    if (!response) throw new Error("No Gemini model was requested");
 
     if (!response.ok) {
-      clearTimeout(timeout);
-      console.error("Gemini diagnosis request failed with status", response.status);
+      const details = await response.text();
+      console.error("Gemini diagnosis request failed:", response.status, details.slice(0, 400));
       return NextResponse.json(
         { error: "Diagnosis provider request failed" },
         { status: response.status === 429 ? 503 : 502 },
@@ -143,7 +156,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (!response.body) {
-      clearTimeout(timeout);
       console.error("Gemini diagnosis response did not include a stream");
       return NextResponse.json({ error: "Diagnosis provider returned an empty response" }, { status: 502 });
     }
@@ -191,6 +203,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    streamOwnsTimeout = true;
     return new Response(textStream, {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
@@ -199,11 +212,12 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (error) {
-    clearTimeout(timeout);
     if (controller.signal.aborted) {
       return NextResponse.json({ error: "Diagnosis request timed out" }, { status: 504 });
     }
     console.error("Diagnose API request failed:", error);
     return NextResponse.json({ error: "Diagnosis service is temporarily unavailable" }, { status: 502 });
+  } finally {
+    if (!streamOwnsTimeout) clearTimeout(timeout);
   }
 }
