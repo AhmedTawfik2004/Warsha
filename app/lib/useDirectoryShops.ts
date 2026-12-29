@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "./supabase";
-import { SHOPS } from "./translations";
 
 export type DirectoryShop = {
   id: number;
@@ -10,6 +8,7 @@ export type DirectoryShop = {
   area: { ar: string; en: string };
   rating: number;
   reviews: number;
+  verified: boolean;
   category: string;
   subcategory: string | null;
   tags: { ar: string[]; en: string[] };
@@ -19,7 +18,7 @@ export type DirectoryShop = {
   logo_url: string | null;
   photos: string[];
   description: string | null;
-  source: "seed" | "database";
+  source: "database";
   directoryKey: string;
 };
 
@@ -32,7 +31,8 @@ export function getDirectoryChatHref(shop: Pick<DirectoryShop, "id" | "source">)
 }
 
 function shopKey(shop: Pick<DirectoryShop, "name" | "area">) {
-  return `${shop.name.trim().toLocaleLowerCase()}|${shop.area.en.trim().toLocaleLowerCase()}`;
+  const normalize = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+  return `${normalize(shop.name)}|${normalize(shop.area.en)}`;
 }
 
 export function toDirectoryShop(row: Record<string, unknown>): DirectoryShop {
@@ -48,6 +48,7 @@ export function toDirectoryShop(row: Record<string, unknown>): DirectoryShop {
     },
     rating: Number(row.rating ?? 0),
     reviews: Number(row.reviews ?? 0),
+    verified: row.verified === true,
     category: typeof row.category_id === "string" ? row.category_id : "",
     subcategory: typeof row.subcategory_id === "string" ? row.subcategory_id : null,
     tags: { ar: stringArray(row.tags_ar), en: stringArray(row.tags_en) },
@@ -58,67 +59,52 @@ export function toDirectoryShop(row: Record<string, unknown>): DirectoryShop {
     photos: stringArray(row.photos),
     description: typeof row.description === "string" ? row.description : null,
     source: "database",
-    directoryKey: "",
+    directoryKey: typeof row.slug === "string" && row.slug
+      ? row.slug
+      : shopKey({
+        name: typeof row.name === "string" ? row.name : "",
+        area: {
+          ar: typeof row.area_ar === "string" ? row.area_ar : String(row.area_en ?? ""),
+          en: typeof row.area_en === "string" ? row.area_en : String(row.area_ar ?? ""),
+        },
+      }),
   };
-  shop.directoryKey = shopKey(shop);
   return shop;
 }
 
-const seededShops: DirectoryShop[] = SHOPS.map(shop => ({
-  ...shop,
-  logo_url: null,
-  photos: [],
-  description: null,
-  source: "seed",
-  directoryKey: shopKey(shop),
-}));
-
-export default function useDirectoryShops(): { shops: DirectoryShop[]; isLoading: boolean } {
-  const [shops, setShops] = useState(seededShops);
+export default function useDirectoryShops(): {
+  shops: DirectoryShop[];
+  isLoading: boolean;
+  error: string | null;
+} {
+  const [shops, setShops] = useState<DirectoryShop[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    const client = createClient();
-
     void (async () => {
       try {
-        const { data, error } = await client
-          .from("shops")
-          .select("*")
-          .order("id");
-        if (error) {
-          console.error("Failed to load public shops:", error);
-          return;
+        const response = await fetch("/api/shops", { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error(`Shop directory request failed with status ${response.status}`);
+        }
+        const rows: unknown = await response.json();
+        if (!Array.isArray(rows)) {
+          throw new Error("Shop directory response was not a list");
         }
         if (!active) return;
 
-        const merged = new Map(seededShops.map(shop => [shopKey(shop), shop]));
-        for (const row of data ?? []) {
-          const shop = toDirectoryShop(row);
-          if (shop.id && shop.name) merged.set(shopKey(shop), shop);
-        }
-        const { data: mediaRows, error: mediaError } = await client
-          .from("shop_media")
-          .select("directory_key, logo_url, photos");
-        if (mediaError?.code === "PGRST205") {
-          console.warn("Shop media is unavailable until the admin shop migration is applied.");
-        } else if (mediaError) {
-          console.error("Failed to load public shop media:", mediaError);
-        }
-
-        const mediaByKey = new Map((mediaRows ?? []).map(row => [row.directory_key, row]));
-        setShops(Array.from(merged.values()).map(shop => {
-          const media = mediaByKey.get(shop.directoryKey);
-          if (!media) return shop;
-          return {
-            ...shop,
-            logo_url: shop.logo_url ?? media.logo_url,
-            photos: shop.photos.length ? shop.photos : media.photos,
-          };
-        }));
-      } catch (error) {
-        console.error("Failed to load public shops:", error);
+        const directoryShops = rows
+          .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
+          .map(toDirectoryShop)
+          .filter(shop => shop.id > 0 && shop.name.length > 0);
+        setShops(directoryShops);
+        setError(null);
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : "Unknown shop directory error";
+        console.error("Failed to load public shops:", cause);
+        if (active) setError(message);
       } finally {
         if (active) setIsLoading(false);
       }
@@ -129,5 +115,5 @@ export default function useDirectoryShops(): { shops: DirectoryShop[]; isLoading
     };
   }, []);
 
-  return { shops, isLoading };
+  return { shops, isLoading, error };
 }

@@ -4,10 +4,9 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { t, CATEGORIES, type Lang } from "./lib/translations";
 import Navbar from "./components/Navbar";
-import RatingStars from "./components/RatingStars";
-import ShopMark from "./components/ShopMark";
+import JobTicketCard from "./components/JobTicketCard";
 import AdSenseSlot from "./components/AdSenseSlot";
-import useDirectoryShops, { getDirectoryChatHref, getDirectoryShopHref } from "./lib/useDirectoryShops";
+import useDirectoryShops from "./lib/useDirectoryShops";
 
 function useThemeAndLang() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -259,16 +258,9 @@ export default function HomePage() {
   const { shops } = useDirectoryShops();
 
   const tr = t[lang];
-  const databaseFeatured = shops.filter(shop => shop.source === "database").slice(-4);
-  const staticFeatured = shops.filter(shop =>
-    shop.source === "seed" && shop.rating >= 4.7
-  ).filter(shop =>
-    !databaseFeatured.some(databaseShop =>
-      databaseShop.name.trim().toLocaleLowerCase() === shop.name.trim().toLocaleLowerCase()
-      && databaseShop.area.en.trim().toLocaleLowerCase() === shop.area.en.trim().toLocaleLowerCase()
-    )
-  );
-  const featuredShops = [...databaseFeatured, ...staticFeatured].slice(0, 4);
+  const featuredShops = [...shops]
+    .sort((a, b) => b.rating - a.rating || b.reviews - a.reviews)
+    .slice(0, 4);
   const areaCount = new Set(shops.map(shop => shop.area.en.trim().toLocaleLowerCase())).size;
 
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -603,8 +595,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      <AdSenseSlot lang={lang} />
-
       {/* STATS */}
       <section
         style={{
@@ -624,10 +614,7 @@ export default function HomePage() {
           {[
             {
               value: String(shops.length),
-              label:
-                lang === "ar"
-                  ? "ورشة متاحة"
-                  : "Verified workshops",
+              label: lang === "ar" ? "ورش" : "Workshops",
             },
             {
               value: String(areaCount),
@@ -642,7 +629,7 @@ export default function HomePage() {
             },
           ].map((stat) => (
             <div
-              key={stat.value}
+              key={stat.label}
               style={{
                 textAlign: "center",
                 padding: "4px 10px",
@@ -879,180 +866,15 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gap: 14,
-              gridTemplateColumns:
-                "repeat(auto-fill, minmax(280px, 1fr))",
-            }}
-          >
-            {featuredShops.map((shop) => {
-              const cat = CATEGORIES.find(category => category.id === shop.category);
-
-              return (
-                <div
-                  key={shop.directoryKey}
-                  style={{
-                    background: "var(--bg-card)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 17,
-                    padding: 20,
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 15 }}>
-                    <ShopMark name={shop.name} accent={cat?.accent ?? "#60D394"} logoUrl={"logo_url" in shop ? shop.logo_url : null} size={48} />
-                    <div
-                      style={{
-                        minWidth: 0,
-                        flex: 1,
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontSize: 15,
-                          fontWeight: 750,
-                          color: "var(--text-primary)",
-                          marginBottom: 4,
-                        }}
-                      >
-                        {shop.name}
-                      </div>
-
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--text-tertiary)",
-                        }}
-                      >
-                         {shop.area[lang]}
-                      </div>
-                    </div>
-
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
-                      marginBottom: 12,
-                    }}
-                  >
-                    <RatingStars rating={shop.rating} size={12} filledColor="var(--accent)" />
-
-                    <span
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: "var(--text-primary)",
-                        marginInlineStart: 4,
-                      }}
-                    >
-                      {shop.rating}
-                    </span>
-
-                    {shop.reviews > 0 && (
-                      <span
-                        style={{
-                          fontSize: 12,
-                          color: "var(--text-tertiary)",
-                        }}
-                      >
-                        ({shop.reviews})
-                      </span>
-                    )}
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: 5,
-                      marginBottom: 16,
-                    }}
-                  >
-                    {shop.tags[lang]
-                      .slice(0, 3)
-                      .map((tag) => (
-                        <span
-                          key={tag}
-                          style={{
-                            fontSize: 11,
-                            padding: "4px 9px",
-                            borderRadius: 99,
-                            background:
-                              "var(--bg-secondary)",
-                            color:
-                              "var(--text-secondary)",
-                            border:
-                              "1px solid var(--border)",
-                          }}
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: 8,
-                    }}
-                  >
-                    <Link
-                      href={getDirectoryChatHref(shop)}
-                      style={{
-                        flex: 1,
-                        padding: "10px 0",
-                        borderRadius: 10,
-
-                        background: "var(--accent)",
-                        color: "var(--text-inverse)",
-
-                        border:
-                          "1px solid var(--accent-border)",
-
-                        fontSize: 13,
-                        fontWeight: 700,
-                        textDecoration: "none",
-                        textAlign: "center",
-
-                        boxShadow:
-                          "0 4px 14px var(--accent-muted)",
-                      }}
-                    >
-                      {lang === "ar"
-                        ? "تواصل"
-                        : "Message"}
-                    </Link>
-
-                    <Link
-                      href={getDirectoryShopHref(shop)}
-                      style={{
-                        flex: 1,
-                        padding: "10px 0",
-                        borderRadius: 10,
-
-                        background: "transparent",
-                        border:
-                          "1px solid var(--border)",
-
-                        color: "var(--text-secondary)",
-
-                        fontSize: 13,
-                        fontWeight: 650,
-
-                        textDecoration: "none",
-                        textAlign: "center",
-                      }}
-                    >
-                      {tr.btnView}
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="job-ticket-grid">
+            {featuredShops.map((shop, index) => (
+              <JobTicketCard
+                key={shop.directoryKey}
+                shop={shop}
+                lang={lang}
+                featured={index === 0}
+              />
+            ))}
           </div>
         </div>
       </section>
@@ -1247,6 +1069,8 @@ export default function HomePage() {
         </div>
       </section>
 
+      <AdSenseSlot lang={lang} />
+
       {/* FOOTER */}
       <footer
         style={{
@@ -1278,6 +1102,7 @@ export default function HomePage() {
           </span>
 
           <div
+            className="legal-footer-links"
             style={{
               display: "flex",
               gap: 20,
@@ -1295,6 +1120,18 @@ export default function HomePage() {
               {
                 href: "/map",
                 label: tr.navMap,
+              },
+              {
+                href: "/privacy",
+                label: lang === "ar" ? "الخصوصية" : "Privacy",
+              },
+              {
+                href: "/terms",
+                label: lang === "ar" ? "الشروط" : "Terms",
+              },
+              {
+                href: "/contact",
+                label: lang === "ar" ? "تواصل معنا" : "Contact",
               },
             ].map((link) => (
               <Link

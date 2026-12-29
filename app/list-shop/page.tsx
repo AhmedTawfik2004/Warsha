@@ -63,6 +63,7 @@ export default function ListShopPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notificationWarning, setNotificationWarning] = useState("");
   const [photoEmailHref, setPhotoEmailHref] = useState("");
 
   function handleChange(field: string, val: string) {
@@ -82,11 +83,22 @@ export default function ListShopPage() {
         user_id: user?.id ?? null, status: "pending",
       });
       if (dbError) throw dbError;
-      fetch("/api", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: form.name, owner: form.owner, phone: form.phone, area: form.area, category: form.category, description: form.desc }),
-      }).catch(() => {});
+      try {
+        const notificationResponse = await fetch("/api", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: form.name, owner: form.owner, phone: form.phone, area: form.area, category: form.category, description: form.desc }),
+        });
+        if (!notificationResponse.ok) throw new Error("Email notification request failed.");
+        const notificationResult = await notificationResponse.json() as { ok?: boolean };
+        if (!notificationResult.ok) throw new Error("Email notification was not accepted.");
+        setNotificationWarning("");
+      } catch (notificationError) {
+        console.error("Shop request was saved, but its email notification failed:", notificationError);
+        setNotificationWarning(lang === "ar"
+          ? "تم حفظ طلبك، لكن تعذر إرسال إشعار البريد لفريق ورشة."
+          : "Your request was saved, but the email notification to Warsha could not be sent.");
+      }
       const shopName = form.name.trim();
       setPhotoEmailHref(
         `mailto:Warsha.Finder@gmail.com?subject=${encodeURIComponent(`Shop photos - ${shopName}`)}&body=${encodeURIComponent(
@@ -173,6 +185,11 @@ export default function ListShopPage() {
                       ? "استلمنا طلبك! ابعتلنا صور الورشة على الإيميل."
                       : "We received your request! Please send us photos of your shop."}
                   </p>
+                  {notificationWarning && (
+                    <p role="status" style={{ fontSize: 12, color: "var(--alert-text)", margin: "0 0 14px", lineHeight: 1.6 }}>
+                      {notificationWarning}
+                    </p>
+                  )}
                   
                   <a
                     href={photoEmailHref}

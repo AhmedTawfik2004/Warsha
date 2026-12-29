@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { CategoryGlyph } from "../components/JobTicketCard";
 import type { Lang } from "../lib/translations";
 
 export interface MapShop {
   directoryKey: string;
-  source: "seed" | "database";
+  source: "database";
   id: number;
   name: string;
   area: { ar: string; en: string };
   rating: number;
   reviews: number;
+  category: string;
   lat: number;
   lng: number;
   accent: string;
@@ -70,8 +72,6 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
   const containerRef = useRef<HTMLDivElement>(null);
   const [isSatellite, setIsSatellite] = useState(false);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
-  const isDark = theme === "dark";
-
   const openDirections = (shop: MapShop) => {
     const dest = `${shop.lat},${shop.lng}`;
     if (navigator.geolocation) {
@@ -124,10 +124,10 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
     return () => cleanup.forEach(fn => fn());
   }, [shops]);
 
-  const tooltipBg   = isDark ? "#1C2B2C" : "#FFFFFF";
-  const tooltipText = isDark ? "#EAECE9" : "#231F1A";
-  const tooltipSub  = isDark ? "rgba(234,236,233,.45)" : "rgba(35,31,26,.45)";
-  const tooltipBorder = isDark ? "rgba(110,127,119,.22)" : "rgba(35,31,26,.12)";
+  const tooltipBg   = "var(--bg-card)";
+  const tooltipText = "var(--text-primary)";
+  const tooltipSub  = "var(--text-tertiary)";
+  const tooltipBorder = "var(--border)";
 
   return (
     <>
@@ -220,14 +220,22 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
               ref={ref => { markerRefs.current[shop.directoryKey] = ref; }}
             >
               <Popup>
-                <div style={{ fontFamily: "inherit", padding: "16px 16px 14px", direction: lang === "ar" ? "rtl" : "ltr" }}>
+                <div className="map-job-ticket-popup" style={{ fontFamily: "inherit", padding: "16px 16px 14px", direction: lang === "ar" ? "rtl" : "ltr" }}>
                   {/* Category color stripe */}
-                  <div style={{ width: "100%", height: 3, background: shop.accent, borderRadius: "12px 12px 0 0", position: "absolute", top: 0, left: 0, right: 0 }} />
+                <div className="map-job-ticket-strip" style={{ background: `repeating-linear-gradient(135deg, ${shop.accent} 0 8px, transparent 8px 15px)` }} />
 
-                  {/* Name */}
-                  <div style={{ fontWeight: 800, fontSize: 14, color: "var(--text-primary)", marginBottom: 3, marginTop: 4, lineHeight: 1.3 }}>
-                    {shop.name}
+                {/* Ticket number and category */}
+                <div className="map-job-ticket-meta">
+                  <span>#{String(shop.id).padStart(4, "0")}</span>
+                  <span className="map-job-ticket-category">
+                    <CategoryGlyph category={shop.category} accent={shop.accent} />
+                  </span>
                   </div>
+
+                {/* Name */}
+                <div style={{ fontWeight: 800, fontSize: 14, color: "var(--text-primary)", marginBottom: 3, marginTop: 4, lineHeight: 1.3 }}>
+                  {shop.name}
+                </div>
 
                   {/* Location */}
                   <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 10, display: "flex", alignItems: "center", gap: 4 }}>
@@ -241,12 +249,12 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
                   <div style={{ fontSize: 12, marginBottom: 14, display: "flex", alignItems: "center", gap: 6 }}>
                     <div style={{ display: "flex", gap: 1 }}>
                       {[1,2,3,4,5].map(i => (
-                        <svg key={i} width="11" height="11" viewBox="0 0 24 24" fill={i <= Math.round(shop.rating) ? "#F59E0B" : "none"} stroke="#F59E0B" strokeWidth="2">
+                        <svg key={i} width="11" height="11" viewBox="0 0 24 24" fill={i <= Math.round(shop.rating) ? "var(--signal-amber)" : "none"} stroke="var(--signal-amber)" strokeWidth="2">
                           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                         </svg>
                       ))}
                     </div>
-                    <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: 12 }}>{shop.rating}</span>
+                    <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: 12 }}>{shop.rating > 0 ? shop.rating.toFixed(1) : "—"}</span>
                     {shop.reviews > 0 && (
                       <span style={{ color: "var(--text-tertiary)", fontSize: 11 }}>
                         {shop.reviews.toLocaleString()} {lang === "ar" ? "تقييم" : "reviews"}
@@ -299,10 +307,10 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
         <div style={{ position: "absolute", top: 12, right: lang === "ar" ? "auto" : 12, left: lang === "ar" ? 12 : "auto", zIndex: 1000 }}>
           <button onClick={() => setIsSatellite(v => !v)} style={{
             padding: "7px 13px", borderRadius: 9, fontSize: 12, fontWeight: 600,
-            background: isDark ? "#1C2B2C" : "#FFFFFF",
-            border: `1px solid ${isDark ? "rgba(110,127,119,.22)" : "rgba(35,31,26,.12)"}`,
+            background: "var(--bg-card)",
+            border: "1px solid var(--border)",
             cursor: "pointer", fontFamily: "inherit",
-            color: isDark ? "#EAECE9" : "#231F1A",
+            color: "var(--text-primary)",
             boxShadow: "0 2px 8px rgba(0,0,0,.14)",
             display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap",
           }}>
@@ -348,7 +356,7 @@ export default function CairoMap({ shops, theme, lang, selectedId }: CairoMapPro
             <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
               <div style={{ display: "flex", gap: 1 }}>
                 {[1,2,3,4,5].map(i => (
-                  <svg key={i} width="10" height="10" viewBox="0 0 24 24" fill={i <= Math.round(tooltip.shop.rating) ? "#F59E0B" : "none"} stroke="#F59E0B" strokeWidth="2">
+                  <svg key={i} width="10" height="10" viewBox="0 0 24 24" fill={i <= Math.round(tooltip.shop.rating) ? "var(--signal-amber)" : "none"} stroke="var(--signal-amber)" strokeWidth="2">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                   </svg>
                 ))}

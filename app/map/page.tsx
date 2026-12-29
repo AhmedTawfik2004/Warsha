@@ -1,32 +1,46 @@
 "use client";
 
-import { Suspense, useState, useEffect, useCallback, useMemo } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
 import useDirectoryShops from "../lib/useDirectoryShops";
 import { t, CATEGORIES, type Lang } from "../lib/translations";
 
+function subscribeToSettings(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("warsha-settings-change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("warsha-settings-change", onChange);
+  };
+}
+
+function getThemeSnapshot(): "dark" | "light" {
+  return localStorage.getItem("warsha-theme") === "light" ? "light" : "dark";
+}
+
+function getLangSnapshot(): Lang {
+  return localStorage.getItem("warsha-lang") === "en" ? "en" : "ar";
+}
+
 function useThemeAndLang() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [lang, setLang] = useState<Lang>("ar");
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    const savedTheme = (localStorage.getItem("warsha-theme") as "dark" | "light") || "dark";
-    const savedLang = (localStorage.getItem("warsha-lang") as Lang) || "ar";
-    setTheme(savedTheme); setLang(savedLang); setMounted(true);
-  }, []);
+  const theme = useSyncExternalStore<"dark" | "light">(subscribeToSettings, getThemeSnapshot, () => "dark");
+  const lang = useSyncExternalStore<Lang>(subscribeToSettings, getLangSnapshot, () => "ar");
+  const mounted = useSyncExternalStore<boolean>(subscribeToSettings, () => true, () => false);
   const toggleTheme = useCallback(() => {
     const next = theme === "dark" ? "light" : "dark";
-    setTheme(next); localStorage.setItem("warsha-theme", next);
+    localStorage.setItem("warsha-theme", next);
     document.documentElement.setAttribute("data-theme", next);
+    window.dispatchEvent(new Event("warsha-settings-change"));
   }, [theme]);
   const toggleLang = useCallback(() => {
     const next: Lang = lang === "ar" ? "en" : "ar";
-    setLang(next); localStorage.setItem("warsha-lang", next);
+    localStorage.setItem("warsha-lang", next);
     document.documentElement.setAttribute("lang", next);
     document.documentElement.setAttribute("dir", next === "ar" ? "rtl" : "ltr");
+    window.dispatchEvent(new Event("warsha-settings-change"));
   }, [lang]);
   return { theme, lang, toggleTheme, toggleLang, mounted };
 }
@@ -84,48 +98,30 @@ function MapContent() {
   const tr = t[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
-  const { shops } = useDirectoryShops();
+  const { shops, isLoading: shopsLoading } = useDirectoryShops();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const requestedCategory = searchParams.get("cat") ?? "";
   const categoryFilter = CATEGORIES.some(category => category.id === requestedCategory) ? requestedCategory : "";
-  const requestNearby = searchParams.get("nearby") === "1";
+  const requestNearby = searchParams.get("near") === "1" || searchParams.get("nearby") === "1";
+  const requestedFocusId = searchParams.get("focus");
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showList, setShowList] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [nearMeActive, setNearMeActive] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const locationRequestedRef = useRef(false);
 
-  useEffect(() => {
-    if (requestNearby && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        position => {
-          setUserLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
-          setNearMeActive(true);
-        },
-        () => setNearMeActive(false),
-        { timeout: 8000, maximumAge: 60_000 },
-      );
-    }
-  }, [requestNearby]);
-
-  const handleNearMe = () => {
-    if (nearMeActive) { setNearMeActive(false); setUserLocation(null); return; }
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      pos => { setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setNearMeActive(true); },
-      () => setNearMeActive(false)
-    );
-  };
-
-  const accent      = isDark ? "#4A9FA5" : "#2D6A6F";
-  const textPrimary = isDark ? "#EAECE9" : "#231F1A";
-  const textSecondary = isDark ? "#7A9490" : "#5C5650";
-  const textTertiary  = isDark ? "rgba(234,236,233,.35)" : "rgba(35,31,26,.35)";
-  const border      = isDark ? "rgba(110,127,119,.14)" : "rgba(35,31,26,.09)";
-  const cardBg      = isDark ? "#1C2B2C" : "#FFFFFF";
-  const bgBase      = isDark ? "#111A1A" : "#F0ECE4";
-  const bgPanel     = isDark ? "#162020" : "#F8F5EF";
+  const accent      = "var(--accent)";
+  const textPrimary = "var(--text-primary)";
+  const textSecondary = "var(--text-secondary)";
+  const textTertiary  = "var(--text-tertiary)";
+  const border      = "var(--border)";
+  const cardBg      = "var(--bg-card)";
+  const bgBase      = "var(--bg)";
+  const bgPanel     = "var(--bg-secondary)";
 
   const mapShops = useMemo(() => shops.flatMap(s => {
     if (s.lat === null || s.lng === null) return [];
@@ -137,6 +133,72 @@ function MapContent() {
       category: s.category, phone: s.phone,
     }];
   }), [shops]);
+
+  const requestUserLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      setLocationError(lang === "ar" ? "الموقع غير مدعوم في هذا المتصفح." : "Location is not supported by this browser.");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const location = { lat: position.coords.latitude, lng: position.coords.longitude };
+        setUserLocation(location);
+        setNearMeActive(true);
+        setLocationError("");
+
+        const candidates = mapShops.filter(shop =>
+          (!categoryFilter || shop.category === categoryFilter) &&
+          (!search || shop.name.toLowerCase().includes(search.toLowerCase()) ||
+            shop.area[lang].toLowerCase().includes(search.toLowerCase()))
+        );
+        const distanceKm = (shop: typeof mapShops[number]) => {
+          const toRadians = (degrees: number) => degrees * Math.PI / 180;
+          const latDelta = toRadians(shop.lat - location.lat);
+          const lngDelta = toRadians(shop.lng - location.lng);
+          const haversine = Math.sin(latDelta / 2) ** 2 +
+            Math.cos(toRadians(location.lat)) * Math.cos(toRadians(shop.lat)) *
+            Math.sin(lngDelta / 2) ** 2;
+          return 2 * 6371 * Math.asin(Math.sqrt(haversine));
+        };
+        const nearest = [...candidates].sort((a, b) => distanceKm(a) - distanceKm(b))[0];
+        if (nearest) {
+          setSelectedId(nearest.directoryKey);
+          const params = new URLSearchParams(searchParams.toString());
+          params.set("near", "1");
+          params.set("focus", String(nearest.id));
+          router.replace(`/map?${params.toString()}`, { scroll: false });
+        }
+      },
+      () => {
+        setNearMeActive(false);
+        setLocationError(lang === "ar"
+          ? "تعذر الوصول إلى موقعك. تحقق من إذن الموقع وحاول مرة أخرى."
+          : "Could not access your location. Check location permission and try again.");
+      },
+      { timeout: 8_000, maximumAge: 60_000 },
+    );
+  }, [categoryFilter, lang, mapShops, router, search, searchParams]);
+
+  useEffect(() => {
+    if (!requestNearby || shopsLoading || locationRequestedRef.current) return;
+    locationRequestedRef.current = true;
+    requestUserLocation();
+  }, [requestNearby, requestUserLocation, shopsLoading]);
+
+  const handleNearMe = () => {
+    if (nearMeActive) {
+      setNearMeActive(false);
+      setUserLocation(null);
+      return;
+    }
+    requestUserLocation();
+  };
+
+  const focusedShop = mapShops.find(shop =>
+    String(shop.id) === requestedFocusId &&
+    (!categoryFilter || shop.category === categoryFilter)
+  );
 
   const filteredShops = useMemo(() => {
     let shops = mapShops;
@@ -166,7 +228,7 @@ function MapContent() {
 
   const visibleSelectedId = nearMeActive && userLocation
     ? filteredShops[0]?.directoryKey ?? selectedId
-    : selectedId;
+    : focusedShop?.directoryKey ?? selectedId;
 
   if (!mounted) return null;
 
@@ -235,6 +297,12 @@ function MapContent() {
           }
         </button>
       </div>
+
+      {locationError && (
+        <p role="alert" style={{ margin:0, padding:"7px 14px", background:isDark ? "#3A241E" : "#FFF0E8", color:isDark ? "#FFB39A" : "#9F3519", fontSize:12 }}>
+          {locationError}
+        </p>
+      )}
 
       {/* ── Main area ─────────────────────────────────────────────── */}
       <div style={{ flex: 1, display: "flex", overflow: "hidden", position: "relative" }}>

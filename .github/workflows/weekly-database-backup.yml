@@ -1,0 +1,37 @@
+name: Weekly database backup
+
+on:
+  schedule:
+    - cron: "30 3 * * 0"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Export and encrypt database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -eu
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_ENCRYPTION_KEY" ]; then
+            echo "Configure SUPABASE_DB_URL and BACKUP_ENCRYPTION_KEY repository secrets."
+            exit 1
+          fi
+          trap 'rm -f warsha-backup.dump' EXIT
+          pg_dump --format=custom --no-owner --no-acl "$SUPABASE_DB_URL" --file=warsha-backup.dump
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 \
+            -in warsha-backup.dump \
+            -out "warsha-backup-$(date -u +%F).dump.enc" \
+            -pass env:BACKUP_ENCRYPTION_KEY
+      - name: Store encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: warsha-database-backup-${{ github.run_id }}
+          path: warsha-backup-*.dump.enc
+          retention-days: 30

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const MAX_FILES = 5;
-const MAX_FILE_SIZE = 4 * 1024 * 1024;
-const MAX_TOTAL_SIZE = 4 * 1024 * 1024;
+const MAX_FILE_SIZE = 200 * 1024;
+const MAX_TOTAL_SIZE = 1024 * 1024;
 const MAX_REQUEST_SIZE = MAX_TOTAL_SIZE + 128 * 1024;
 
 const imageSignatures: Record<string, (bytes: Buffer) => boolean> = {
@@ -14,7 +14,7 @@ const imageSignatures: Record<string, (bytes: Buffer) => boolean> = {
 export async function POST(request: NextRequest) {
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > MAX_REQUEST_SIZE) {
-    return NextResponse.json({ error: "The upload is too large. Please send up to 5 photos, 4 MB total." }, { status: 413 });
+    return NextResponse.json({ error: "The upload is too large. Please send up to 5 compressed photos, 200 KB each." }, { status: 413 });
   }
 
   let formData: FormData;
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
 
   const totalSize = files.reduce((total, file) => total + file.size, 0);
   if (files.some(file => file.size === 0 || file.size > MAX_FILE_SIZE) || totalSize > MAX_TOTAL_SIZE) {
-    return NextResponse.json({ error: "Each photo must be under 4 MB and the total upload under 4 MB." }, { status: 413 });
+    return NextResponse.json({ error: "Each photo must be at most 200 KB and the total upload at most 1 MB." }, { status: 413 });
   }
 
   const attachments: { filename: string; content: string }[] = [];
@@ -66,8 +66,9 @@ export async function POST(request: NextRequest) {
   }
 
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error("Shop photo email failed: RESEND_API_KEY is not configured");
+  const from = process.env.RESEND_FROM_EMAIL;
+  if (!apiKey || !from) {
+    console.error("Shop photo email failed: Resend credentials or verified sender are not configured.");
     return NextResponse.json({ error: "Photo submission is temporarily unavailable." }, { status: 503 });
   }
 
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "Warsha.eg <onboarding@resend.dev>",
+        from,
         to: "Warsha.Finder@gmail.com",
         subject: `Workshop photos: ${safeShopName}`,
         text: `Photos submitted for ${safeShopName} (${safeArea}).`,

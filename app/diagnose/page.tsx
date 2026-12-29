@@ -6,6 +6,8 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
 import ShopMark from "../components/ShopMark";
+import { CategoryGlyph } from "../components/JobTicketCard";
+import MicButton from "../components/MicButton";
 import useDirectoryShops, { getDirectoryShopHref } from "../lib/useDirectoryShops";
 import { CATEGORIES, type Lang } from "../lib/translations";
 
@@ -165,9 +167,9 @@ function diagnoseScored(input: string, lang: Lang): { result: DiagResult; confid
 }
 
 const URGENCY = {
-  safe:    { color:"#10B981", icon:"", ar:"آمن للقيادة",       en:"Safe to drive" },
-  caution: { color:"#F59E0B", icon:"", ar:"تعامل بحذر",        en:"Drive with caution" },
-  stop:    { color:"#EF4444", icon:"", ar:"لا تقود السيارة",  en:"Do not drive" },
+  safe:    { color:"#2A7570", icon:"", ar:"آمن للقيادة",       en:"Safe to drive" },
+  caution: { color:"#F2B134", icon:"", ar:"تعامل بحذر",        en:"Drive with caution" },
+  stop:    { color:"#FF5A4E", icon:"", ar:"لا تقود السيارة",  en:"Do not drive" },
 };
 const CONFIDENCE = {
   high:   { ar:"تشخيص دقيق",  en:"High confidence" },
@@ -175,192 +177,6 @@ const CONFIDENCE = {
   low:    { ar:"تشخيص جزئي",  en:"Partial match" },
 };
 
-// Parts pricing remains unavailable until workshop-submitted quotes are verified.
-
-type PartCategory =
-  | "engine" | "brakes" | "suspension" | "electrical"
-  | "ac" | "filters_fluids" | "transmission" | "exhaust" | "body_glass";
-
-type CarPart = {
-  id: string; name_ar: string; name_en: string; category: PartCategory;
-  base_local:    [number,number] | null;
-  base_oem:      [number,number] | null;  // OEM genuine
-  base_imported: [number,number] | null;  // European/Japanese imported
-  note_ar?: string; note_en?: string;
-};
-
-const PARTS_DB: CarPart[] = [];
-
-// ─── Car models with price factor ─────────────────────────────────────────────
-//
-// partsFactor: multiplier applied to base part prices.
-//   1.0 = Kia Cerato / Toyota Corolla (the calibration baseline)
-//   <1.0 = cheaper parts (Chinese brands, Lada)
-//   >1.0 = more expensive parts (German, French, Japanese luxury)
-//
-// yearFactor: extra multiplier for older cars (harder to find parts)
-//   - 2018–present: 1.0 (easy availability)
-//   - 2012–2017: 1.1
-//   - 2006–2011: 1.25
-//   - 2000–2005: 1.4
-//   - before 2000: 1.6
-// ─────────────────────────────────────────────────────────────────────────────
-
-type CarModel = {
-  brand: string; brand_ar: string; model: string; model_ar: string;
-  years: string; partsFactor: number;
-  note_ar?: string; note_en?: string;
-};
-
-const CAR_MODELS: CarModel[] = [
-  // ── LADA ────────────────────────────────────────────────────────────────────
-  { brand:"Lada", brand_ar:"لادا", model:"Granta",     model_ar:"جرانتا",     years:"2014–present", partsFactor:0.55, note_ar:"قطع رخيصة ومتوفرة بكثرة", note_en:"Very affordable & widely available parts" },
-  { brand:"Lada", brand_ar:"لادا", model:"Vesta",      model_ar:"فيستا",      years:"2017–present", partsFactor:0.60, },
-  { brand:"Lada", brand_ar:"لادا", model:"Niva",       model_ar:"نيفا",       years:"2000–present", partsFactor:0.65, note_ar:"قطع نيفا متوفرة جداً", note_en:"Niva parts are widely available" },
-  { brand:"Lada", brand_ar:"لادا", model:"Priora",     model_ar:"بريورا",     years:"2007–2018",    partsFactor:0.55, },
-  // ── KIA ─────────────────────────────────────────────────────────────────────
-  { brand:"Kia",  brand_ar:"كيا",  model:"Cerato",     model_ar:"سيراتو",     years:"2004–present", partsFactor:1.00, note_ar:"الأكثر شيوعاً في مصر — قطع متوفرة بسهولة", note_en:"Most common in Egypt — easy parts availability" },
-  { brand:"Kia",  brand_ar:"كيا",  model:"Sportage",   model_ar:"سبورتاج",    years:"2005–present", partsFactor:1.10, },
-  { brand:"Kia",  brand_ar:"كيا",  model:"Rio",        model_ar:"ريو",        years:"2005–present", partsFactor:0.90, },
-  { brand:"Kia",  brand_ar:"كيا",  model:"K5 / Optima",model_ar:"K5 / أوبتيما",years:"2010–present",partsFactor:1.20, },
-  { brand:"Kia",  brand_ar:"كيا",  model:"Picanto",    model_ar:"بيكانتو",    years:"2004–present", partsFactor:0.85, },
-  { brand:"Kia",  brand_ar:"كيا",  model:"Sorento",    model_ar:"سورينتو",    years:"2002–present", partsFactor:1.30, },
-  // ── TOYOTA ──────────────────────────────────────────────────────────────────
-  { brand:"Toyota", brand_ar:"تويوتا", model:"Corolla",  model_ar:"كورولا",   years:"1997–present", partsFactor:1.05, note_ar:"قطع متوفرة على نطاق واسع", note_en:"Widely available parts" },
-  { brand:"Toyota", brand_ar:"تويوتا", model:"Yaris",    model_ar:"ياريس",    years:"2005–present", partsFactor:0.95, },
-  { brand:"Toyota", brand_ar:"تويوتا", model:"Camry",    model_ar:"كامري",    years:"2000–present", partsFactor:1.20, },
-  { brand:"Toyota", brand_ar:"تويوتا", model:"Land Cruiser", model_ar:"لاند كروزر", years:"1990–present", partsFactor:2.20, note_ar:"قطع غالية — ورش متخصصة فقط", note_en:"Expensive parts — specialist workshops only" },
-  { brand:"Toyota", brand_ar:"تويوتا", model:"Fortuner", model_ar:"فورتشنر",  years:"2005–present", partsFactor:1.80, },
-  { brand:"Toyota", brand_ar:"تويوتا", model:"Hilux",    model_ar:"هايلوكس",  years:"2000–present", partsFactor:1.60, },
-  { brand:"Toyota", brand_ar:"تويوتا", model:"RAV4",     model_ar:"راف ٤",    years:"2000–present", partsFactor:1.40, },
-  // ── HYUNDAI ─────────────────────────────────────────────────────────────────
-  { brand:"Hyundai", brand_ar:"هيونداي", model:"Elantra",    model_ar:"إيلانترا",  years:"2000–present", partsFactor:0.95, },
-  { brand:"Hyundai", brand_ar:"هيونداي", model:"Accent",     model_ar:"أكسنت",     years:"2000–present", partsFactor:0.85, note_ar:"شائع وقطعه سهلة", note_en:"Common with easy parts" },
-  { brand:"Hyundai", brand_ar:"هيونداي", model:"Tucson",     model_ar:"توسان",     years:"2004–present", partsFactor:1.15, },
-  { brand:"Hyundai", brand_ar:"هيونداي", model:"Santa Fe",   model_ar:"سانتا في",  years:"2001–present", partsFactor:1.40, },
-  { brand:"Hyundai", brand_ar:"هيونداي", model:"i10",        model_ar:"آي ١٠",     years:"2007–present", partsFactor:0.80, },
-  { brand:"Hyundai", brand_ar:"هيونداي", model:"i20",        model_ar:"آي ٢٠",     years:"2008–present", partsFactor:0.88, },
-  // ── CHEVROLET / GM ──────────────────────────────────────────────────────────
-  { brand:"Chevrolet", brand_ar:"شيفروليه", model:"Lanos",   model_ar:"لانوس",   years:"1997–2016",    partsFactor:0.70, note_ar:"قطع كتير في السوق", note_en:"Plenty of parts in market" },
-  { brand:"Chevrolet", brand_ar:"شيفروليه", model:"Spark",   model_ar:"سبارك",   years:"2005–present", partsFactor:0.75, },
-  { brand:"Chevrolet", brand_ar:"شيفروليه", model:"Aveo",    model_ar:"أفيو",    years:"2002–present", partsFactor:0.85, },
-  { brand:"Chevrolet", brand_ar:"شيفروليه", model:"Cruze",   model_ar:"كروز",    years:"2009–present", partsFactor:1.10, },
-  { brand:"Chevrolet", brand_ar:"شيفروليه", model:"Captiva", model_ar:"كابتيفا", years:"2006–2019",    partsFactor:1.35, },
-  { brand:"Chevrolet", brand_ar:"شيفروليه", model:"Optra",   model_ar:"أوبترا",  years:"2002–2012",    partsFactor:0.90, },
-  // ── NISSAN ──────────────────────────────────────────────────────────────────
-  { brand:"Nissan", brand_ar:"نيسان", model:"Sunny",    model_ar:"صني",      years:"2006–present", partsFactor:0.95, note_ar:"شائع جداً في مصر", note_en:"Very common in Egypt" },
-  { brand:"Nissan", brand_ar:"نيسان", model:"Sentra",   model_ar:"سنترا",    years:"2000–present", partsFactor:1.00, },
-  { brand:"Nissan", brand_ar:"نيسان", model:"Qashqai",  model_ar:"قشقاي",    years:"2007–present", partsFactor:1.30, },
-  { brand:"Nissan", brand_ar:"نيسان", model:"X-Trail",  model_ar:"إكس ترايل",years:"2001–present", partsFactor:1.40, },
-  { brand:"Nissan", brand_ar:"نيسان", model:"Patrol",   model_ar:"باترول",   years:"1994–present", partsFactor:2.00, note_ar:"قطع غالية ومتخصصة", note_en:"Expensive, specialised parts" },
-  { brand:"Nissan", brand_ar:"نيسان", model:"Navara",   model_ar:"نافارا",   years:"2005–present", partsFactor:1.55, },
-  // ── MITSUBISHI ──────────────────────────────────────────────────────────────
-  { brand:"Mitsubishi", brand_ar:"ميتسوبيشي", model:"Lancer",     model_ar:"لانسر",     years:"2000–2018",    partsFactor:1.00, },
-  { brand:"Mitsubishi", brand_ar:"ميتسوبيشي", model:"Galant",     model_ar:"جالانت",    years:"1996–2012",    partsFactor:1.05, },
-  { brand:"Mitsubishi", brand_ar:"ميتسوبيشي", model:"Pajero",     model_ar:"باجيرو",    years:"1991–present", partsFactor:1.90, note_ar:"قطع أصلية تستورد", note_en:"OEM parts mostly imported" },
-  { brand:"Mitsubishi", brand_ar:"ميتسوبيشي", model:"Eclipse Cross",model_ar:"إكليبس كروس",years:"2017–present",partsFactor:1.50,},
-  // ── BMW ─────────────────────────────────────────────────────────────────────
-  { brand:"BMW", brand_ar:"بي إم دبليو", model:"3 Series (E46/E90/F30/G20)", model_ar:"الفئة الثالثة",  years:"1998–present", partsFactor:3.80, note_ar:"قطع أصلية بي إم دبليو باهظة جداً", note_en:"BMW OEM parts are very expensive" },
-  { brand:"BMW", brand_ar:"بي إم دبليو", model:"5 Series (E39/E60/F10/G30)", model_ar:"الفئة الخامسة",  years:"1995–present", partsFactor:4.50, },
-  { brand:"BMW", brand_ar:"بي إم دبليو", model:"X5 (E53/E70/F15/G05)",       model_ar:"إكس ٥",          years:"1999–present", partsFactor:5.50, },
-  { brand:"BMW", brand_ar:"بي إم دبليو", model:"1 Series (E87/F20)",         model_ar:"الفئة الأولى",   years:"2004–present", partsFactor:3.20, },
-  // ── MERCEDES-BENZ ───────────────────────────────────────────────────────────
-  { brand:"Mercedes-Benz", brand_ar:"مرسيدس", model:"C-Class (W202/W203/W204/W205)", model_ar:"C كلاس",    years:"1993–present", partsFactor:4.20, note_ar:"أشغال التركيب أعلى بكثير من اليابانية", note_en:"Labor costs much higher than Japanese" },
-  { brand:"Mercedes-Benz", brand_ar:"مرسيدس", model:"E-Class (W210/W211/W212/W213)", model_ar:"E كلاس",    years:"1995–present", partsFactor:5.00, },
-  { brand:"Mercedes-Benz", brand_ar:"مرسيدس", model:"GLC / ML",                       model_ar:"GLC / ML",  years:"2005–present", partsFactor:6.00, },
-  { brand:"Mercedes-Benz", brand_ar:"مرسيدس", model:"A-Class (W176/W177)",            model_ar:"A كلاس",    years:"2012–present", partsFactor:3.80, },
-  // ── VOLKSWAGEN ──────────────────────────────────────────────────────────────
-  { brand:"Volkswagen", brand_ar:"فولكسفاغن", model:"Golf (Mk5/Mk6/Mk7)",  model_ar:"جولف",     years:"2003–present", partsFactor:2.80, },
-  { brand:"Volkswagen", brand_ar:"فولكسفاغن", model:"Passat (B6/B7/B8)",   model_ar:"باسات",    years:"2005–present", partsFactor:3.20, },
-  { brand:"Volkswagen", brand_ar:"فولكسفاغن", model:"Tiguan",              model_ar:"تيجوان",   years:"2007–present", partsFactor:3.50, },
-  { brand:"Volkswagen", brand_ar:"فولكسفاغن", model:"Polo",                model_ar:"بولو",     years:"2002–present", partsFactor:2.50, },
-  // ── PEUGEOT ─────────────────────────────────────────────────────────────────
-  { brand:"Peugeot", brand_ar:"بيجو", model:"206",  model_ar:"٢٠٦",  years:"2000–2015",    partsFactor:1.10, note_ar:"شائع جداً وقطعه متوفرة", note_en:"Very common, parts widely available" },
-  { brand:"Peugeot", brand_ar:"بيجو", model:"207",  model_ar:"٢٠٧",  years:"2006–2015",    partsFactor:1.20, },
-  { brand:"Peugeot", brand_ar:"بيجو", model:"301",  model_ar:"٣٠١",  years:"2012–present", partsFactor:1.15, },
-  { brand:"Peugeot", brand_ar:"بيجو", model:"308",  model_ar:"٣٠٨",  years:"2007–present", partsFactor:1.40, },
-  { brand:"Peugeot", brand_ar:"بيجو", model:"2008", model_ar:"٢٠٠٨", years:"2013–present", partsFactor:1.50, },
-  { brand:"Peugeot", brand_ar:"بيجو", model:"3008", model_ar:"٣٠٠٨", years:"2009–present", partsFactor:1.70, },
-  // ── RENAULT ─────────────────────────────────────────────────────────────────
-  { brand:"Renault", brand_ar:"رينو", model:"Symbol / Thalia", model_ar:"سيمبول", years:"2000–present", partsFactor:0.90, note_ar:"شائع جداً في مصر", note_en:"Very common in Egypt" },
-  { brand:"Renault", brand_ar:"رينو", model:"Clio",            model_ar:"كليو",    years:"2000–present", partsFactor:1.00, },
-  { brand:"Renault", brand_ar:"رينو", model:"Duster",          model_ar:"داستر",   years:"2010–present", partsFactor:1.10, },
-  { brand:"Renault", brand_ar:"رينو", model:"Megane",          model_ar:"ميجان",   years:"2002–present", partsFactor:1.20, },
-  { brand:"Renault", brand_ar:"رينو", model:"Koleos",          model_ar:"كوليوس",  years:"2008–present", partsFactor:1.50, },
-  // ── HONDA ───────────────────────────────────────────────────────────────────
-  { brand:"Honda", brand_ar:"هوندا", model:"Civic",   model_ar:"سيفيك",  years:"2001–present", partsFactor:1.15, },
-  { brand:"Honda", brand_ar:"هوندا", model:"Accord",  model_ar:"أكورد",  years:"1998–present", partsFactor:1.40, },
-  { brand:"Honda", brand_ar:"هوندا", model:"CR-V",    model_ar:"CR-V",   years:"2002–present", partsFactor:1.60, },
-  { brand:"Honda", brand_ar:"هوندا", model:"Jazz/Fit",model_ar:"جاز/فيت",years:"2001–present", partsFactor:1.00, },
-  // ── MG ──────────────────────────────────────────────────────────────────────
-  { brand:"MG", brand_ar:"إم جي", model:"MG5",  model_ar:"إم جي ٥",  years:"2021–present", partsFactor:1.00, note_ar:"قطع متوفرة — انتشار سريع في مصر", note_en:"Parts becoming widely available in Egypt" },
-  { brand:"MG", brand_ar:"إم جي", model:"MG6",  model_ar:"إم جي ٦",  years:"2021–present", partsFactor:1.10, },
-  { brand:"MG", brand_ar:"إم جي", model:"ZS",   model_ar:"ZS",       years:"2017–present", partsFactor:1.05, },
-  { brand:"MG", brand_ar:"إم جي", model:"RX5",  model_ar:"RX5",      years:"2016–present", partsFactor:1.15, },
-  { brand:"MG", brand_ar:"إم جي", model:"HS",   model_ar:"HS",       years:"2018–present", partsFactor:1.20, },
-  // ── CHERY ───────────────────────────────────────────────────────────────────
-  { brand:"Chery", brand_ar:"شيري", model:"Tiggo 4 Pro",  model_ar:"تيجو ٤ برو",  years:"2020–present", partsFactor:0.80, },
-  { brand:"Chery", brand_ar:"شيري", model:"Tiggo 7 Pro",  model_ar:"تيجو ٧ برو",  years:"2020–present", partsFactor:0.90, },
-  { brand:"Chery", brand_ar:"شيري", model:"Arrizo 5/6",   model_ar:"أريزو ٥/٦",   years:"2015–present", partsFactor:0.75, },
-  // ── GEELY ───────────────────────────────────────────────────────────────────
-  { brand:"Geely", brand_ar:"جيلي", model:"Emgrand EC7",  model_ar:"إيمجراند EC7",years:"2009–present", partsFactor:0.75, },
-  { brand:"Geely", brand_ar:"جيلي", model:"Coolray",       model_ar:"كولراي",      years:"2019–present", partsFactor:0.85, },
-  { brand:"Geely", brand_ar:"جيلي", model:"Monjaro",       model_ar:"مونجارو",     years:"2022–present", partsFactor:1.00, },
-  // ── SEAT / SKODA ────────────────────────────────────────────────────────────
-  { brand:"Seat",  brand_ar:"سيات",  model:"Leon / Ibiza", model_ar:"ليون / إيبيزا",years:"2003–present", partsFactor:2.60, },
-  { brand:"Skoda", brand_ar:"سكودا", model:"Octavia",      model_ar:"أوكتافيا",    years:"2004–present", partsFactor:2.70, },
-  { brand:"Skoda", brand_ar:"سكودا", model:"Fabia",        model_ar:"فابيا",       years:"2000–present", partsFactor:2.40, },
-  // ── OPEL ────────────────────────────────────────────────────────────────────
-  { brand:"Opel", brand_ar:"أوبل", model:"Astra",   model_ar:"أسترا",   years:"2000–present", partsFactor:1.30, },
-  { brand:"Opel", brand_ar:"أوبل", model:"Corsa",   model_ar:"كورسا",   years:"2000–present", partsFactor:1.20, },
-  { brand:"Opel", brand_ar:"أوبل", model:"Vectra",  model_ar:"فيكترا",  years:"1995–2008",    partsFactor:1.35, },
-  { brand:"Opel", brand_ar:"أوبل", model:"Zafira",  model_ar:"زافيرا",  years:"1999–present", partsFactor:1.40, },
-];
-
-const BRANDS = [...new Set(CAR_MODELS.map(c => c.brand))].sort();
-
-// Year range buckets
-const YEAR_RANGES = [
-  { id:"2020+",     ar:"٢٠٢٠ وما بعد", en:"2020 and newer", factor:1.00 },
-  { id:"2015-2019", ar:"٢٠١٥ – ٢٠١٩",  en:"2015 – 2019",     factor:1.05 },
-  { id:"2010-2014", ar:"٢٠١٠ – ٢٠١٤",  en:"2010 – 2014",     factor:1.15 },
-  { id:"2005-2009", ar:"٢٠٠٥ – ٢٠٠٩",  en:"2005 – 2009",     factor:1.28 },
-  { id:"2000-2004", ar:"٢٠٠٠ – ٢٠٠٤",  en:"2000 – 2004",     factor:1.45 },
-  { id:"pre-2000",  ar:"قبل ٢٠٠٠",      en:"Before 2000",     factor:1.65 },
-];
-
-type PartTier = "local" | "oem" | "imported";
-const TIER_LABELS: Record<PartTier,{ar:string;en:string;color:string}> = {
-  local:    { ar:"محلي / صيني",                en:"Local / Chinese",       color:"#F59E0B" },
-  oem:      { ar:"OEM أصلي",                   en:"OEM Genuine",           color:"#10B981" },
-  imported: { ar:"مستورد أوروبي / ياباني",     en:"European / Japanese",   color:"#6366F1" },
-};
-
-const PART_CATEGORIES: { id:PartCategory; icon:string; ar:string; en:string }[] = [
-  { id:"engine",         icon:"",  ar:"محرك",           en:"Engine" },
-  { id:"brakes",         icon:"",  ar:"فرامل",          en:"Brakes" },
-  { id:"suspension",     icon:"",  ar:"تعليق",          en:"Suspension" },
-  { id:"electrical",     icon:"",  ar:"كهرباء",         en:"Electrical" },
-  { id:"ac",             icon:"",  ar:"تكييف",          en:"A/C" },
-  { id:"filters_fluids", icon:"",  ar:"فلاتر وزيوت",   en:"Filters & Fluids" },
-  { id:"transmission",   icon:"",  ar:"ناقل حركة",      en:"Transmission" },
-  { id:"exhaust",        icon:"",  ar:"عادم",           en:"Exhaust" },
-  { id:"body_glass",     icon:"",  ar:"هيكل وزجاج",    en:"Body & Glass" },
-];
-
-function applyFactor(base:[number,number]|null, carFactor:number, yearFactor:number): [number,number]|null {
-  if (!base) return null;
-  const f = carFactor * yearFactor;
-  return [Math.round(base[0] * f / 10) * 10, Math.round(base[1] * f / 10) * 10];
-}
-
-function fmtEGP(n:number) {
-  if (n >= 1000) return `${Math.round(n/100)/10}K`;
-  return n.toLocaleString();
-}
-function fmtRange(r:[number,number]) { return `${fmtEGP(r[0])} – ${fmtEGP(r[1])}`; }
-
-// ─── Chat message types ───────────────────────────────────────────────────────
 type MsgRole = "ai" | "user";
 type ChatMsg = {
   id: string;
@@ -413,7 +229,11 @@ function restoreDiagnosisChats(query: string) {
     const saved = localStorage.getItem(CHAT_STORAGE_KEY);
     const parsed = saved ? JSON.parse(saved) as { chats?: unknown; activeId?: unknown } : {};
     const chats = Array.isArray(parsed.chats) ? parsed.chats.filter(isSavedChat) : [];
-    const currentChat = chats.find(chat => chat.id === parsed.activeId) ?? chats[0];
+    const activeChat = chats.find(chat => chat.id === parsed.activeId);
+    if (!query && typeof parsed.activeId === "string" && !activeChat) {
+      return { ...empty, activeId: parsed.activeId, chats: chats.sort((a, b) => b.updatedAt - a.updatedAt) };
+    }
+    const currentChat = activeChat ?? chats[0];
     const queryMatchesCurrentChat = query && currentChat?.messages.some(message =>
       message.role === "user" && message.text === query
     );
@@ -456,16 +276,27 @@ function createGreeting(lang: Lang, id = "greeting"): ChatMsg {
 
 // ─── Main component ─────────────────────────────────────────────────────────
 function DiagnoseInner() {
-  const { theme, lang, toggleTheme, toggleLang, mounted } = useThemeAndLang();
+  const { theme, lang, toggleTheme, toggleLang } = useThemeAndLang();
   const { shops } = useDirectoryShops();
   const dir = lang === "ar" ? "rtl" : "ltr";
   const isDark = theme === "dark";
   const searchParams = useSearchParams();
 
   const [mainTab, setMainTab] = useState<"diagnose"|"parts">("diagnose");
-  const [chatInitialization] = useState(() =>
-    restoreDiagnosisChats(searchParams.get("q")?.trim() ?? "")
-  );
+  const [isChatDrawerOpen, setIsChatDrawerOpen] = useState(false);
+  const [initialQuery] = useState(() => searchParams.get("q")?.trim() ?? "");
+  const chatInitialization = {
+    activeId: "",
+    chats: [] as SavedChat[],
+    messages: [] as ChatMsg[],
+    geminiHistory: [] as GeminiMsg[],
+    lastUserText: "",
+    turnCount: 0,
+    input: initialQuery,
+  };
+  const queryConsumedRef = React.useRef(false);
+  const chatRestoreRef = React.useRef(false);
+  const [hasLoadedChatStorage, setHasLoadedChatStorage] = useState(false);
 
   // ── Chat state ──
   const [messages, setMessages]         = useState<ChatMsg[]>(chatInitialization.messages);
@@ -482,27 +313,43 @@ function DiagnoseInner() {
   const chatEndRef = React.useRef<HTMLDivElement>(null);
   const displayedMessages = messages.length > 0 ? messages : [createGreeting(lang)];
 
-  // parts
-  const [partSearch,    setPartSearch]    = useState("");
-  const [partCat,       setPartCat]       = useState<PartCategory|"">("");
-  const [selectedBrand, setSelectedBrand] = useState("");
-  const [selectedModel, setSelectedModel] = useState("");
-  const [selectedYear,  setSelectedYear]  = useState("");
-  const [partResults,   setPartResults]   = useState<CarPart[]>([]);
-  const [partsSearched, setPartsSearched] = useState(false);
-  const [activeTier,    setActiveTier]    = useState<PartTier>("local");
+  useEffect(() => {
+    if (chatRestoreRef.current) return;
+    chatRestoreRef.current = true;
+    const restored = restoreDiagnosisChats(initialQuery);
+    activeChatIdRef.current = restored.activeId;
+    savedChatsRef.current = restored.chats;
+    setActiveChatId(restored.activeId);
+    setSavedChats(restored.chats);
+    setMessages(restored.messages);
+    setGeminiHistory(restored.geminiHistory);
+    setLastUserText(restored.lastUserText);
+    setTurnCount(restored.turnCount);
+    setChatInput(restored.input);
+    setHasLoadedChatStorage(true);
+  }, [initialQuery]);
+
+  useEffect(() => {
+    if (queryConsumedRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("q")) return;
+    queryConsumedRef.current = true;
+    params.delete("q");
+    const suffix = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${suffix ? `?${suffix}` : ""}`);
+  }, []);
 
   // Design tokens
-  const bg          = isDark ? "#0D1712" : "#F4F7F6";
-  const bgSec       = isDark ? "#14211A" : "#EAF1EF";
-  const surface     = isDark ? "#192920" : "#FFFFFF";
-  const textPri     = isDark ? "#EAF1F8" : "#1C2B2A";
-  const textSec     = isDark ? "rgba(218,229,240,.76)" : "rgba(28,43,42,.68)";
-  const textTer     = isDark ? "rgba(180,198,218,.68)" : "rgba(28,43,42,.55)";
-  const border      = isDark ? "rgba(180,198,218,.16)" : "rgba(28,43,42,.12)";
-  const accent      = isDark ? "#60D394" : "#146C63";
-  const accentMuted = isDark ? "rgba(96,211,148,.14)" : "rgba(20,108,99,.08)";
-  const accentBorder= isDark ? "rgba(96,211,148,.34)" : "rgba(20,108,99,.22)";
+  const bg          = "var(--bg)";
+  const bgSec       = "var(--bg-secondary)";
+  const surface     = "var(--bg-card)";
+  const textPri     = "var(--text-primary)";
+  const textSec     = "var(--text-secondary)";
+  const textTer     = "var(--text-tertiary)";
+  const border      = "var(--border)";
+  const accent      = "var(--accent)";
+  const accentMuted = "var(--accent-muted)";
+  const accentBorder= "var(--accent-border)";
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -554,6 +401,15 @@ function DiagnoseInner() {
     setTurnCount(0);
     setChatInput("");
     setIsTyping(false);
+    setIsChatDrawerOpen(false);
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify({
+        chats: savedChatsRef.current,
+        activeId: newId,
+      }));
+    } catch (error) {
+      console.error("Could not start diagnosis chat:", error);
+    }
   }
 
   function openSavedChat(chat: SavedChat) {
@@ -567,6 +423,45 @@ function DiagnoseInner() {
     setTurnCount(chat.turnCount);
     setChatInput("");
     setIsTyping(false);
+    setIsChatDrawerOpen(false);
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify({
+        chats: savedChatsRef.current,
+        activeId: chat.id,
+      }));
+    } catch (error) {
+      console.error("Could not open diagnosis chat:", error);
+    }
+  }
+
+  function deleteSavedChat(chatId: string) {
+    const remainingChats = savedChatsRef.current.filter(chat => chat.id !== chatId);
+    const deletingActiveChat = activeChatIdRef.current === chatId;
+    const nextActiveId = deletingActiveChat ? createChatId("chat") : activeChatIdRef.current;
+    savedChatsRef.current = remainingChats;
+    setSavedChats(remainingChats);
+
+    if (deletingActiveChat) {
+      requestControllerRef.current?.abort();
+      requestControllerRef.current = null;
+      activeChatIdRef.current = nextActiveId;
+      setActiveChatId(nextActiveId);
+      setMessages([]);
+      setGeminiHistory([]);
+      setLastUserText("");
+      setTurnCount(0);
+      setChatInput("");
+      setIsTyping(false);
+    }
+
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify({
+        chats: remainingChats,
+        activeId: nextActiveId,
+      }));
+    } catch (error) {
+      console.error("Could not delete diagnosis chat:", error);
+    }
   }
 
   async function handleSend(overrideText?: string) {
@@ -605,12 +500,51 @@ function DiagnoseInner() {
         signal: controller.signal,
       });
 
-      const data = await res.json() as { text?: string; error?: string };
-
-      if (!res.ok || !data.text) throw new Error(data.error ?? "empty");
+      if (!res.ok) {
+        const data = await res.json() as { error?: string };
+        throw new Error(data.error ?? "Diagnosis request failed");
+      }
       if (activeChatIdRef.current !== requestChatId) return;
 
-      const aiText = data.text.trim();
+      const aiMessageId = createChatId("ai");
+      const diagnosis = diagnoseScored(accumulated, lang);
+      const result = diagnosis && diagnosis.confidence === "high" && newTurn >= 1
+        ? {
+          match: diagnosis,
+          matchedCat: CATEGORIES.find(category => category.id === diagnosis.result.category) ?? null,
+        }
+        : undefined;
+      let aiText = "";
+      const updateStreamedMessage = (text: string) => {
+        setMessages(previous => {
+          if (previous.some(message => message.id === aiMessageId)) {
+            return previous.map(message => message.id === aiMessageId ? { ...message, text } : message);
+          }
+          return [...previous, { id: aiMessageId, role: "ai", text }];
+        });
+      };
+
+      if ((res.headers.get("content-type") ?? "").includes("application/json")) {
+        const data = await res.json() as { text?: string };
+        aiText = data.text?.trim() ?? "";
+      } else if (res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (value) {
+            aiText += decoder.decode(value, { stream: !done });
+            if (aiText) updateStreamedMessage(aiText);
+          }
+          if (done) {
+            aiText += decoder.decode();
+            break;
+          }
+        }
+        if (aiText) updateStreamedMessage(aiText);
+      }
+      aiText = aiText.trim();
+      if (!aiText) throw new Error("Diagnosis provider returned an empty response");
 
       // Update Gemini history with both user msg and AI reply
       const updatedHistory = trimGeminiHistory([...newHistory, { role: "model", text: aiText }]);
@@ -618,15 +552,12 @@ function DiagnoseInner() {
 
       setIsTyping(false);
       requestControllerRef.current = null;
-
-      // Also try keyword scorer — if high confidence, attach structured card with nearest workshops
-      const diagnosis = diagnoseScored(accumulated, lang);
-      if (diagnosis && diagnosis.confidence === "high" && newTurn >= 1) {
-        const matchedCat = CATEGORIES.find(c => c.id === diagnosis.result.category) ?? null;
-        addAiMessage(aiText, { match: diagnosis, matchedCat });
-      } else {
-        addAiMessage(aiText);
-      }
+      setMessages(previous => {
+        if (previous.some(message => message.id === aiMessageId)) {
+          return previous.map(message => message.id === aiMessageId ? { ...message, text: aiText, result } : message);
+        }
+        return [...previous, { id: aiMessageId, role: "ai", text: aiText, result }];
+      });
     } catch (error) {
       if (activeChatIdRef.current !== requestChatId) return;
       setIsTyping(false);
@@ -647,44 +578,13 @@ function DiagnoseInner() {
     : ["AC not cooling","Engine overheating","Engine knocking","Battery dead","Cracked windscreen","Check engine light on","Brake noise","Car vibrating","Gear noise","Loss of power"];
   const suggestions = problemSuggestions;
 
-  function searchParts(overrideSearch?: string, overrideCat?: PartCategory|"") {
-    const q   = (overrideSearch ?? partSearch).toLowerCase().trim();
-    const cat = overrideCat !== undefined ? overrideCat : partCat;
-    const res = PARTS_DB.filter(p => {
-      const matchText = !q || p.name_ar.toLowerCase().includes(q) || p.name_en.toLowerCase().includes(q);
-      const matchCat  = !cat || p.category === cat;
-      return matchText && matchCat;
-    });
-    setPartResults(res);
-    setPartsSearched(true);
+  if (!hasLoadedChatStorage) {
+    return <div aria-busy="true" style={{ minHeight:"100vh", background:bg }} />;
   }
-
-  if (!mounted) return null;
-
-  const selectStyle: React.CSSProperties = {
-    padding:"10px 14px", borderRadius:10, border:`1.5px solid ${border}`,
-    background:surface, color:textPri, fontSize:13, fontFamily:"inherit",
-    outline:"none", cursor:"pointer", direction:dir as React.CSSProperties["direction"], width:"100%",
-  };
-
-  const inputStyle: React.CSSProperties = {
-    width:"100%", padding:"11px 14px", borderRadius:10,
-    border:`1.5px solid ${border}`, background:bg, color:textPri,
-    fontSize:13, fontFamily:"inherit", outline:"none",
-    direction:dir as React.CSSProperties["direction"],
-    boxSizing:"border-box",
-  };
-
-  const isPartsTab = () => mainTab === "parts";
-  const modelsForBrand = CAR_MODELS.filter(c => c.brand === selectedBrand);
-  const selectedCarModel = CAR_MODELS.find(c => c.brand === selectedBrand && c.model === selectedModel) ?? null;
-  const selectedYearRange = YEAR_RANGES.find(y => y.id === selectedYear) ?? null;
-  const carFactor = selectedCarModel?.partsFactor ?? 1;
-  const yearFactor = selectedYearRange?.factor ?? 1;
 
   if (mainTab === "parts") {
     return (
-      <div dir={dir} style={{ minHeight:"100vh", background:bg, color:textPri, fontFamily:"-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
+      <div dir={dir} style={{ minHeight:"100vh", background:bg, color:textPri, fontFamily:"inherit" }}>
         <Navbar lang={lang} theme={theme} onToggleLang={toggleLang} onToggleTheme={toggleTheme} />
         <section style={{ padding:"32px 20px" }}>
           <div style={{ maxWidth:620, margin:"0 auto", padding:24, borderRadius:16, background:surface, border:`1px solid ${border}` }}>
@@ -693,8 +593,8 @@ function DiagnoseInner() {
             </h1>
             <p style={{ color:textSec, lineHeight:1.8 }}>
               {lang === "ar"
-                ? "مش هنعرض أسعار تقديرية غير موثقة. هتظهر الأسعار لما الورش تضيف عروض أسعارها الفعلية ونتحقق منها."
-                : "We won't show unverified estimates. Prices will appear when workshops provide their actual quotes and they can be verified."}
+                ? "لا يوجد سعر موثق متاح حالياً. لا نعرض أسعاراً تقديرية، وستظهر الأسعار فقط بعد أن تقدم الورش عروض أسعار فعلية ونتحقق منها."
+                : "No verified price is available yet. We do not show estimates; prices will appear only after workshops submit quotes that can be verified."}
             </p>
             <div style={{ display:"flex", gap:10, flexWrap:"wrap", marginTop:20 }}>
               <button onClick={() => setMainTab("diagnose")} style={{ padding:"10px 14px", borderRadius:10, border:`1px solid ${accentBorder}`, background:accentMuted, color:accent, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>
@@ -721,10 +621,12 @@ function DiagnoseInner() {
     return (
       <div style={{ display:"flex", flexDirection:"column", gap:10, marginTop:8 }}>
         {/* Main card */}
-        <div style={{ background: isDark ? "#0F1A1B" : "#F8F4EE", border:`1px solid ${border}`, borderRadius:14, overflow:"hidden" }}>
+        <div className="diagnosis-result-ticket" style={{ background: surface, border:`1px solid ${border}`, borderRadius:14, overflow:"hidden" }}>
           {matchedCat && (
             <div style={{ padding:"12px 16px", background:`${matchedCat.accent}12`, borderBottom:`1px solid ${matchedCat.accent}20`, display:"flex", alignItems:"center", gap:10 }}>
-              <div style={{ width:36, height:36, borderRadius:10, background:`${matchedCat.accent}18`, border:`1px solid ${matchedCat.accent}30`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, fontWeight:800, color:matchedCat.accent, flexShrink:0 }}>{lang === "ar" ? matchedCat.ar[0] : matchedCat.en[0]}</div>
+              <div style={{ width:36, height:36, borderRadius:10, background:`${matchedCat.accent}18`, border:`1px solid ${matchedCat.accent}30`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                <CategoryGlyph category={matchedCat.id} accent={matchedCat.accent} />
+              </div>
               <div style={{ flex:1 }}>
                 <p style={{ fontSize:10, color:textTer, margin:"0 0 1px", textTransform:"uppercase", letterSpacing:".07em" }}>{lang === "ar" ? "التخصص المطلوب" : "Specialist needed"}</p>
                 <p style={{ fontSize:14, fontWeight:700, color:matchedCat.accent, margin:0 }}>{lang === "ar" ? matchedCat.ar : matchedCat.en}</p>
@@ -753,7 +655,7 @@ function DiagnoseInner() {
               <p style={{ fontSize:11, color:textTer, margin:0, textTransform:"uppercase", letterSpacing:".06em" }}>
                 {lang === "ar" ? "ورش مقترحة حسب التقييم والمراجعات" : "Suggested workshops by rating and reviews"}
               </p>
-              <Link href={`/map?cat=${match.result.category}&nearby=1`} style={{
+              <Link href={`/map?cat=${match.result.category}&near=1&focus=${matchedShops[0].id}`} style={{
                 display:"inline-flex", alignItems:"center", gap:5, fontSize:11, fontWeight:700,
                 color:accent, textDecoration:"none", padding:"4px 10px", borderRadius:8,
                 background:accentMuted, border:`1px solid ${accentBorder}`,
@@ -768,7 +670,7 @@ function DiagnoseInner() {
             </div>
             <div style={{ display:"flex", flexDirection:"column", gap:7 }}>
               {matchedShops.map(shop => (
-                <Link key={shop.directoryKey} href={getDirectoryShopHref(shop)} style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 14px", borderRadius:12, background:surface, border:`1px solid ${border}`, textDecoration:"none" }}
+                <Link key={shop.directoryKey} href={getDirectoryShopHref(shop)} className="diagnosis-shop-ticket-row" style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 14px", borderRadius:12, background:surface, border:`1px solid ${border}`, textDecoration:"none" }}
                   onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = accentBorder; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = border; }}
                 >
@@ -777,10 +679,11 @@ function DiagnoseInner() {
                     <div style={{ fontSize:13, fontWeight:700, color:textPri }}>{shop.name}</div>
                     <div style={{ fontSize:11, color:textTer }}>
                       <span style={{ marginInlineEnd:6 }}> {shop.area[lang]}</span>
-                      {shop.rating && <span style={{ color:accent }}> {shop.rating}</span>}
+                      {shop.rating > 0 && <span style={{ color:"var(--signal-amber-text)" }}> {shop.rating.toFixed(1)}</span>}
                       <span style={{ marginInlineStart:6 }}>{shop.reviews} {lang === "ar" ? "مراجعة" : "reviews"}</span>
                     </div>
                   </div>
+                  {shop.verified && <span className="job-ticket-verified">VERIFIED</span>}
                   <div style={{ flexShrink:0 }}>
                     <span style={{ fontSize:11, color:accent, fontWeight:700 }}>{lang === "ar" ? "عرض ←" : "View →"}</span>
                   </div>
@@ -788,9 +691,9 @@ function DiagnoseInner() {
               ))}
             </div>
             <div style={{ display:"flex", gap:8, marginTop:10 }}>
-              <Link href={`/map?cat=${match.result.category}&nearby=1`} style={{
+              <Link href={`/map?cat=${match.result.category}&near=1&focus=${matchedShops[0].id}`} style={{
                 flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:6,
-                padding:"10px", borderRadius:10, background:accent, color:isDark ? "#0B1710" : "#fff",
+                padding:"10px", borderRadius:10, background:accent, color:"#fff",
                 fontSize:12, fontWeight:700, textDecoration:"none",
               }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -815,7 +718,7 @@ function DiagnoseInner() {
   }
 
   return (
-    <div dir={dir} style={{ minHeight:"100vh", background:bg, color:textPri, fontFamily:"-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
+    <div dir={dir} style={{ minHeight:"100vh", background:bg, color:textPri, fontFamily:"inherit" }}>
       <Navbar lang={lang} theme={theme} onToggleLang={toggleLang} onToggleTheme={toggleTheme} />
 
       {/* ── Header ── */}
@@ -850,7 +753,7 @@ function DiagnoseInner() {
           <div style={{ display:"flex", gap:8, paddingBottom:12 }}>
             {([
               { key:"diagnose", ar:" تشخيص المشكلة",    en:" Diagnose Problem" },
-              { key:"parts",    ar:" أسعار قطع الغيار", en:" Parts & pricing" },
+              { key:"parts",    ar:" الأسعار الموثقة", en:" Verified prices" },
             ] as const).map(({ key, ar, en }) => (
               <button key={key} onClick={() => setMainTab(key)} style={{
                 padding:"10px 16px", fontSize:13, fontWeight:700, fontFamily:"inherit",
@@ -872,23 +775,58 @@ function DiagnoseInner() {
         <section style={{ padding:"20px 20px 32px" }}>
           <div style={{ maxWidth:760, margin:"0 auto", display:"flex", flexDirection:"column", minHeight:"calc(100vh - 220px)" }}>
 
-            <div style={{ display:"flex", alignItems:"center", gap:8, paddingBottom:10, overflowX:"auto" }}>
-              <button onClick={startNewChat} style={{
-                flexShrink:0, padding:"8px 12px", borderRadius:10, border:`1px solid ${accentBorder}`,
-                background:accentMuted, color:accent, fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit",
-              }}>
-                {lang === "ar" ? "+ محادثة جديدة" : "+ New chat"}
-              </button>
-              {savedChats.map(chat => (
-                <button key={chat.id} onClick={() => openSavedChat(chat)} title={chat.title} style={{
-                  flexShrink:0, maxWidth:200, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
-                  padding:"8px 12px", borderRadius:10, border:`1px solid ${chat.id === activeChatId ? accentBorder : border}`,
-                  background:chat.id === activeChatId ? accentMuted : surface,
-                  color:chat.id === activeChatId ? accent : textSec, fontSize:12, cursor:"pointer", fontFamily:"inherit",
+            <div style={{ paddingBottom:10 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                <button onClick={startNewChat} style={{
+                  flexShrink:0, padding:"8px 12px", borderRadius:10, border:`1px solid ${accentBorder}`,
+                  background:accentMuted, color:accent, fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit",
                 }}>
-                  {chat.title}
+                  {lang === "ar" ? "+ محادثة جديدة" : "+ New chat"}
                 </button>
-              ))}
+                <button
+                  type="button"
+                  aria-expanded={isChatDrawerOpen}
+                  aria-controls="diagnosis-chat-history"
+                  onClick={() => setIsChatDrawerOpen(open => !open)}
+                  style={{
+                    padding:"8px 12px", borderRadius:10, border:`1px solid ${border}`,
+                    background:surface, color:textSec, fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit",
+                  }}
+                >
+                  {lang === "ar" ? `المحادثات المحفوظة (${savedChats.length})` : `Saved chats (${savedChats.length})`}
+                </button>
+              </div>
+              {isChatDrawerOpen && (
+                <div id="diagnosis-chat-history" role="region" aria-label={lang === "ar" ? "المحادثات المحفوظة" : "Saved chats"}
+                  style={{ marginTop:8, maxHeight:220, overflowY:"auto", display:"flex", flexDirection:"column", gap:6, padding:8, borderRadius:12, border:`1px solid ${border}`, background:surface }}>
+                  {savedChats.length === 0 ? (
+                    <p style={{ margin:4, color:textTer, fontSize:12 }}>
+                      {lang === "ar" ? "ستظهر محادثاتك هنا بعد إرسال أول رسالة." : "Chats will appear here after you send your first message."}
+                    </p>
+                  ) : savedChats.map(chat => (
+                    <div key={chat.id} style={{ display:"flex", alignItems:"center", gap:8 }}>
+                      <button type="button" onClick={() => openSavedChat(chat)} title={chat.title}
+                        style={{
+                          flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
+                          textAlign:dir === "rtl" ? "right" : "left",
+                          padding:"9px 10px", borderRadius:9, border:`1px solid ${chat.id === activeChatId ? accentBorder : border}`,
+                          background:chat.id === activeChatId ? accentMuted : "transparent",
+                          color:chat.id === activeChatId ? accent : textSec, fontSize:12, cursor:"pointer", fontFamily:"inherit",
+                        }}>
+                        {chat.title}
+                      </button>
+                      <button type="button" onClick={() => deleteSavedChat(chat.id)}
+                        aria-label={lang === "ar" ? `حذف محادثة ${chat.title}` : `Delete chat ${chat.title}`}
+                        title={lang === "ar" ? "حذف المحادثة" : "Delete chat"}
+                        style={{ width:36, height:36, flexShrink:0, borderRadius:9, border:`1px solid ${border}`, background:"transparent", color:textTer, cursor:"pointer", display:"grid", placeItems:"center" }}>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* ── Chat thread ── */}
@@ -906,7 +844,7 @@ function DiagnoseInner() {
                     {suggestions.map(s => (
                       <button key={s} onClick={() => handleSend(s)}
                         style={{ padding:"7px 13px", borderRadius:99, fontSize:12, background:accentMuted, border:`1px solid ${accentBorder}`, cursor:"pointer", fontFamily:"inherit", color:accent, fontWeight:500, transition:"background .15s" }}
-                        onMouseEnter={e => (e.currentTarget.style.background = isDark ? "rgba(96,211,148,.2)" : "rgba(20,108,99,.12)")}
+                        onMouseEnter={e => (e.currentTarget.style.background = accentMuted)}
                         onMouseLeave={e => (e.currentTarget.style.background = accentMuted)}
                       >{s}</button>
                     ))}
@@ -996,6 +934,13 @@ function DiagnoseInner() {
                   onFocus={e => (e.target.style.borderColor = accentBorder)}
                   onBlur={e => (e.target.style.borderColor = border)}
                 />
+                <MicButton
+                  lang={lang}
+                  accent={accent}
+                  border={border}
+                  disabled={isTyping}
+                  onTranscript={transcript => setChatInput(current => `${current}${current && !/\s$/.test(current) ? " " : ""}${transcript}`)}
+                />
                 <button onClick={() => handleSend()} disabled={isTyping || !chatInput.trim()}
                   style={{
                     width:46, height:46, borderRadius:14, flexShrink:0,
@@ -1019,263 +964,6 @@ function DiagnoseInner() {
       )}
 
       {/* ─────────────────── CAR PARTS TAB ─────────────────── */}
-      {isPartsTab() && (
-        <section style={{ padding:"24px 20px" }}>
-          <div style={{ maxWidth:760, margin:"0 auto" }}>
-
-            {/* ── Car selector ── */}
-            <div style={{ background:surface, borderRadius:16, border:`1px solid ${border}`, padding:18, marginBottom:14 }}>
-              <p style={{ fontSize:13, fontWeight:700, color:accent, margin:"0 0 12px" }}>
-                 {lang === "ar" ? "اختر سيارتك للحصول على أسعار دقيقة" : "Select your car for accurate prices"}
-              </p>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:10 }}>
-                {/* Brand */}
-                <div>
-                  <label style={{ fontSize:11, color:textTer, display:"block", marginBottom:5, textTransform:"uppercase", letterSpacing:".06em" }}>
-                    {lang === "ar" ? "الماركة" : "Brand"}
-                  </label>
-                  <select value={selectedBrand} onChange={e => { setSelectedBrand(e.target.value); setSelectedModel(""); }} style={selectStyle}>
-                    <option value="">{lang === "ar" ? "اختر ماركة" : "Choose brand"}</option>
-                    {BRANDS.map(b => {
-                      const ar = CAR_MODELS.find(c => c.brand === b)?.brand_ar ?? b;
-                      return <option key={b} value={b}>{lang === "ar" ? ar : b}</option>;
-                    })}
-                  </select>
-                </div>
-                {/* Model */}
-                <div>
-                  <label style={{ fontSize:11, color:textTer, display:"block", marginBottom:5, textTransform:"uppercase", letterSpacing:".06em" }}>
-                    {lang === "ar" ? "الموديل" : "Model"}
-                  </label>
-                  <select value={selectedModel} onChange={e => setSelectedModel(e.target.value)} style={{ ...selectStyle, opacity: !selectedBrand ? 0.4 : 1 }} disabled={!selectedBrand}>
-                    <option value="">{lang === "ar" ? "اختر موديل" : "Choose model"}</option>
-                    {modelsForBrand.map(c => (
-                      <option key={c.model} value={c.model}>{lang === "ar" ? c.model_ar : c.model}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              {/* Year range */}
-              <div style={{ marginBottom:10 }}>
-                <label style={{ fontSize:11, color:textTer, display:"block", marginBottom:5, textTransform:"uppercase", letterSpacing:".06em" }}>
-                  {lang === "ar" ? "سنة الصنع (تقريباً)" : "Model year (approx.)"}
-                </label>
-                <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-                  {YEAR_RANGES.map(y => (
-                    <button key={y.id} onClick={() => setSelectedYear(selectedYear === y.id ? "" : y.id)} style={{
-                      padding:"6px 13px", borderRadius:99, fontSize:12, fontFamily:"inherit", fontWeight:600, cursor:"pointer",
-                      background: selectedYear === y.id ? accent : "transparent",
-                      color: selectedYear === y.id ? "#fff" : textSec,
-                      border:`1.5px solid ${selectedYear === y.id ? accent : border}`,
-                      transition:"all .15s",
-                    }}>
-                      {lang === "ar" ? y.ar : y.en}
-                      {y.factor > 1.1 && <span style={{ fontSize:10, marginInlineStart:4, opacity:.8 }}>+{Math.round((y.factor-1)*100)}%</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Selected car info badge */}
-              {selectedCarModel && (
-                <div style={{ padding:"10px 14px", borderRadius:10, background:accentMuted, border:`1px solid ${accentBorder}`, marginBottom:10 }}>
-                  <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
-                    <div>
-                      <span style={{ fontSize:13, fontWeight:700, color:accent }}>
-                        {lang === "ar" ? selectedCarModel.brand_ar : selectedCarModel.brand} {lang === "ar" ? selectedCarModel.model_ar : selectedCarModel.model}
-                      </span>
-                      {selectedYearRange && <span style={{ fontSize:11, color:textTer, marginInlineStart:8 }}>{lang === "ar" ? selectedYearRange.ar : selectedYearRange.en}</span>}
-                    </div>
-                    <span style={{ fontSize:11, color: carFactor * yearFactor > 2 ? "#EF4444" : carFactor * yearFactor > 1.3 ? "#F59E0B" : "#10B981", fontWeight:700, flexShrink:0 }}>
-                      {carFactor * yearFactor > 2
-                        ? (lang === "ar" ? "قطع غالية" : "Expensive parts")
-                        : carFactor * yearFactor > 1.3
-                        ? (lang === "ar" ? "أسعار متوسطة" : "Mid-range prices")
-                        : (lang === "ar" ? "قطع اقتصادية" : "Affordable parts")}
-                    </span>
-                  </div>
-                  {selectedCarModel.note_ar && (
-                    <p style={{ fontSize:11, color:textTer, margin:"5px 0 0" }}>
-                       {lang === "ar" ? selectedCarModel.note_ar : selectedCarModel.note_en}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Part search */}
-              <div style={{ display:"grid", gridTemplateColumns:"1fr auto", gap:10, alignItems:"end" }}>
-                <div>
-                  <label style={{ fontSize:11, color:textTer, display:"block", marginBottom:5, textTransform:"uppercase", letterSpacing:".06em" }}>
-                    {lang === "ar" ? "ابحث عن قطعة" : "Search part"}
-                  </label>
-                  <input value={partSearch} onChange={e => setPartSearch(e.target.value)}
-                    onKeyDown={e => e.key === "Enter" && searchParts()}
-                    placeholder={lang === "ar" ? "تيل فرامل، شمعة، صدام..." : "brake pad, spark plug, shock..."}
-                    style={inputStyle}
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize:11, color:textTer, display:"block", marginBottom:5, textTransform:"uppercase", letterSpacing:".06em" }}>
-                    {lang === "ar" ? "النوع" : "Category"}
-                  </label>
-                  <select value={partCat} onChange={e => setPartCat(e.target.value as PartCategory|"")} style={{ ...selectStyle, width:"auto", minWidth:130 }}>
-                    <option value="">{lang === "ar" ? "الكل" : "All"}</option>
-                    {PART_CATEGORIES.map(c => (
-                      <option key={c.id} value={c.id}>{lang === "ar" ? c.ar : c.en}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <button onClick={() => searchParts()} style={{ width:"100%", marginTop:12, padding:13, borderRadius:11, background:accent, color:isDark ? "#0B1710" : "#fff", fontSize:14, fontWeight:700, border:"none", cursor:"pointer", fontFamily:"inherit", boxShadow:`0 4px 16px rgba(33,78,79,.25)` }}>
-                 {lang === "ar" ? "عرض الأسعار" : "Show prices"}
-              </button>
-            </div>
-
-            {/* Quick category chips (before search) */}
-            {!partsSearched && (
-              <div style={{ marginBottom:16 }}>
-                <p style={{ fontSize:11, color:textTer, marginBottom:10, textTransform:"uppercase", letterSpacing:".06em" }}>
-                  {lang === "ar" ? "تصفح حسب النوع" : "Browse by category"}
-                </p>
-                <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
-                  {PART_CATEGORIES.map(c => (
-                    <button key={c.id} onClick={() => { setPartCat(c.id); searchParts(undefined, c.id); }}
-                      style={{ padding:"8px 16px", borderRadius:99, fontSize:13, background:accentMuted, border:`1px solid ${accentBorder}`, cursor:"pointer", fontFamily:"inherit", color:accent, fontWeight:600 }}>
-                      {lang === "ar" ? c.ar : c.en}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Disclaimer */}
-            <div style={{ background: isDark ? "rgba(245,158,11,.06)" : "#FFFDF5", border:`1px solid rgba(245,158,11,.2)`, borderRadius:12, padding:"11px 16px", marginBottom:16 }}>
-              <p style={{ fontSize:12, color:"#B45309", margin:0, lineHeight:1.6 }}>
-                {lang === "ar"
-                  ? " الأسعار متوسطات السوق المصري (٢٠٢٤–٢٠٢٥). الأسعار المعروضة بعد تطبيق معامل السيارة المختارة — دايماً ارجع لورشة موثوقة للتأكيد."
-                  : " Egyptian market averages (2024–2025). Prices shown after applying a factor for your selected car — always confirm with a trusted workshop."}
-              </p>
-            </div>
-
-            {/* Tier selector */}
-            {partsSearched && (
-              <div style={{ marginBottom:14 }}>
-                <p style={{ fontSize:11, color:textTer, marginBottom:8, textTransform:"uppercase", letterSpacing:".06em" }}>
-                  {lang === "ar" ? "عرض أسعار" : "Show prices for"}
-                </p>
-                <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                  {(["local","oem","imported"] as PartTier[]).map(t => (
-                    <button key={t} onClick={() => setActiveTier(t)} style={{
-                      padding:"8px 16px", borderRadius:99, fontSize:12, fontWeight:700, fontFamily:"inherit",
-                      background: activeTier === t ? TIER_LABELS[t].color : "transparent",
-                      color: activeTier === t ? "#fff" : textSec,
-                      border:`1.5px solid ${activeTier === t ? TIER_LABELS[t].color : border}`,
-                      cursor:"pointer", transition:"all .15s",
-                    }}>
-                      {lang === "ar" ? TIER_LABELS[t].ar : TIER_LABELS[t].en}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Results */}
-            {partsSearched && (
-              <div>
-                <p style={{ fontSize:12, color:textTer, marginBottom:12 }}>
-                  {partResults.length === 0
-                    ? (lang === "ar" ? "مفيش نتائج — جرب كلمات تانية" : "No results — try different keywords")
-                    : `${partResults.length} ${lang === "ar" ? "قطعة" : "part(s) found"}`
-                  }
-                  {selectedCarModel && partResults.length > 0 && (
-                    <span style={{ color:accent, fontWeight:600, marginInlineStart:6 }}>
-                      {lang === "ar" ? `للـ ${selectedCarModel.brand_ar} ${selectedCarModel.model_ar}` : `for ${selectedCarModel.brand} ${selectedCarModel.model}`}
-                      {selectedYearRange && ` · ${lang === "ar" ? selectedYearRange.ar : selectedYearRange.en}`}
-                    </span>
-                  )}
-                </p>
-                <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-                  {partResults.map(p => {
-                    const catInfo = PART_CATEGORIES.find(c => c.id === p.category);
-                    // Apply car factor + year factor to base prices
-                    const priceLocal    = applyFactor(p.base_local,    carFactor, yearFactor);
-                    const priceOem      = applyFactor(p.base_oem,      carFactor, yearFactor);
-                    const priceImported = applyFactor(p.base_imported, carFactor, yearFactor);
-                    const tierPrice = activeTier === "local" ? priceLocal : activeTier === "oem" ? priceOem : priceImported;
-                    return (
-                      <div key={p.id} style={{ background:surface, borderRadius:14, border:`1px solid ${border}`, padding:"16px 18px" }}>
-                        <div style={{ display:"flex", alignItems:"flex-start", gap:12, marginBottom:12 }}>
-                          <div style={{ width:40, height:40, borderRadius:11, background:accentMuted, border:`1px solid ${accentBorder}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, flexShrink:0 }}>
-                            {catInfo ? (lang === "ar" ? catInfo.ar[0] : catInfo.en[0]) : ""}
-                          </div>
-                          <div style={{ flex:1 }}>
-                            <div style={{ fontSize:15, fontWeight:800, color:textPri, marginBottom:3 }}>
-                              {lang === "ar" ? p.name_ar : p.name_en}
-                            </div>
-                            <div style={{ fontSize:12, color:textTer }}>
-                              {lang === "ar" ? p.name_en : p.name_ar} · {catInfo ? (lang === "ar" ? catInfo.ar : catInfo.en) : ""}
-                            </div>
-                          </div>
-                          {/* Active tier price badge */}
-                          {tierPrice && (
-                            <div style={{ flexShrink:0, textAlign:"center", background:`${TIER_LABELS[activeTier].color}14`, border:`1.5px solid ${TIER_LABELS[activeTier].color}44`, borderRadius:10, padding:"8px 12px" }}>
-                              <p style={{ fontSize:9, color:TIER_LABELS[activeTier].color, margin:"0 0 3px", fontWeight:700, textTransform:"uppercase", letterSpacing:".04em" }}>
-                                {lang === "ar" ? TIER_LABELS[activeTier].ar : TIER_LABELS[activeTier].en}
-                              </p>
-                              <p style={{ fontSize:14, fontWeight:900, color:TIER_LABELS[activeTier].color, margin:0, whiteSpace:"nowrap" }}>
-                                {fmtRange(tierPrice)} <span style={{ fontSize:9, fontWeight:400 }}>EGP</span>
-                              </p>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* All 3 tiers grid */}
-                        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:7, marginBottom:(p.note_ar || p.note_en) ? 10 : 0 }}>
-                          {(["local","oem","imported"] as PartTier[]).map(t => {
-                            const pr = t === "local" ? priceLocal : t === "oem" ? priceOem : priceImported;
-                            const tl = TIER_LABELS[t];
-                            const isActive = activeTier === t;
-                            return (
-                              <div key={t} onClick={() => setActiveTier(t)} style={{
-                                padding:"8px 10px", borderRadius:9, cursor:"pointer", transition:"all .15s",
-                                background: isActive ? `${tl.color}14` : isDark ? "rgba(234,236,233,.03)" : "#F5F2EA",
-                                border:`1.5px solid ${isActive ? tl.color+"44" : border}`,
-                              }}>
-                                <p style={{ fontSize:9, color: isActive ? tl.color : textTer, margin:"0 0 3px", fontWeight:700, textTransform:"uppercase", letterSpacing:".04em" }}>
-                                  {lang === "ar" ? tl.ar.split(" ").slice(0,2).join(" ") : (t === "local" ? "Local" : t === "oem" ? "OEM" : "Imported")}
-                                </p>
-                                {pr ? (
-                                  <p style={{ fontSize:12, fontWeight:800, color: isActive ? tl.color : textPri, margin:0 }}>
-                                    {fmtRange(pr)} <span style={{ fontSize:8, fontWeight:400, color:textTer }}>EGP</span>
-                                  </p>
-                                ) : (
-                                  <p style={{ fontSize:11, color:textTer, margin:0, fontStyle:"italic" }}>{lang === "ar" ? "غير متاح" : "N/A"}</p>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        {(lang === "ar" ? p.note_ar : p.note_en) && (
-                          <p style={{ fontSize:11, color:textTer, margin:0, padding:"8px 12px", borderRadius:8, background: isDark ? "rgba(234,236,233,.04)" : "#F0EDE5", lineHeight:1.6 }}>
-                             {lang === "ar" ? p.note_ar : p.note_en}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-                {partResults.length > 0 && (
-                  <button onClick={() => { setPartsSearched(false); setPartSearch(""); setPartCat(""); }} style={{ marginTop:16, padding:"10px 20px", borderRadius:10, background:"transparent", border:`1px solid ${border}`, color:textSec, fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
-                    {lang === "ar" ? "بحث جديد" : "New search"}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
       <footer style={{ padding:20, textAlign:"center", fontSize:12, color:textTer, borderTop:`1px solid ${border}` }}>
          2025 Warsha.eg
       </footer>

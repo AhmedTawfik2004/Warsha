@@ -11,8 +11,8 @@ declare global {
 }
 
 export default function AdSenseSlot({ lang }: { lang: Lang }) {
-  const clientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID;
-  const slotId = process.env.NEXT_PUBLIC_ADSENSE_SLOT_ID;
+  const clientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
+  const slotId = process.env.NEXT_PUBLIC_ADSENSE_SLOT;
   const [scriptReady, setScriptReady] = useState(false);
   const requested = useRef(false);
 

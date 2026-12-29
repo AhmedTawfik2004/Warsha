@@ -123,16 +123,24 @@ export async function searchShops(query: string): Promise<ShopRow[]> {
 
 // ─── Reviews ──────────────────────────────────────────────────────
 
-export async function getReviewsByShop(shopId: number) {
-  try {
-    const s = createClient();
-    const { data } = await s
-      .from("reviews")
-      .select("*, profiles(full_name)")
-      .eq("shop_id", shopId)
-      .order("created_at", { ascending: false });
-    return data ?? [];
-  } catch { return []; }
+export type ShopReview = {
+  id: number;
+  user_id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  profiles: { full_name: string | null } | null;
+};
+
+export async function getReviewsByShop(shopId: number): Promise<ShopReview[]> {
+  const s = createClient();
+  const { data, error } = await s
+    .from("reviews")
+    .select("*, profiles(full_name)")
+    .eq("shop_id", shopId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
 }
 
 export async function submitReview(shopId: number, rating: number, comment: string) {

@@ -4,9 +4,9 @@ import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Navbar from "../components/Navbar";
-import RatingStars from "../components/RatingStars";
-import ShopMark from "../components/ShopMark";
-import useDirectoryShops, { getDirectoryChatHref, getDirectoryShopHref } from "../lib/useDirectoryShops";
+import JobTicketCard from "../components/JobTicketCard";
+import AdSenseSlot from "../components/AdSenseSlot";
+import useDirectoryShops from "../lib/useDirectoryShops";
 import { t, CATEGORIES, type Lang } from "../lib/translations";
 
 function useThemeAndLang() {
@@ -155,89 +155,29 @@ function WorkshopsInner() {
               {tr.noResults}
             </div>
           ) : (
-            <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
-              {filtered.map(shop => {
-                const cat = CATEGORIES.find(c => c.id === shop.category);
-                const rgb = hexRgb(cat?.accent ?? "#214E4F");
-                return (
-                  <div key={shop.directoryKey} style={{
-                    background: "var(--bg-card)", borderRadius: 18,
-                    border: "1px solid var(--border)", padding: 18,
-                    boxShadow: "var(--shadow-xs)",
-                    transition: "all .18s", cursor: "default",
-                  }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.boxShadow = "var(--shadow-md)"; (e.currentTarget as HTMLDivElement).style.transform = "translateY(-2px)"; (e.currentTarget as HTMLDivElement).style.borderColor = "var(--accent-border)"; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.boxShadow = "none"; (e.currentTarget as HTMLDivElement).style.transform = "translateY(0)"; (e.currentTarget as HTMLDivElement).style.borderColor = "var(--border)"; }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 13, marginBottom: 14 }}>
-                      <ShopMark name={shop.name} accent={cat?.accent ?? "#60D394"} logoUrl={shop.logo_url} />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 15, fontWeight: 750, color: "var(--text-primary)", marginBottom: 4, lineHeight: 1.4 }}>{shop.name}</div>
-                        <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{shop.area[lang]}</div>
-                      </div>
-                      {shop.rating >= 4.8 && (
-                        <span style={{ alignSelf: "flex-start", fontSize: 10, fontWeight: 700, padding: "4px 8px", borderRadius: 99, background: "var(--accent-muted)", color: "var(--accent)", border: "1px solid var(--accent-border)", whiteSpace: "nowrap" }}>
-                          {tr.topRated}
-                        </span>
-                      )}
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", marginBottom: 9 }}>
-                      <span style={{ fontSize: 11, fontWeight: 650, color: cat?.accent ?? "var(--accent)", padding: "3px 9px", borderRadius: 99, background: `rgba(${rgb},.1)`, border: `1px solid rgba(${rgb},.22)` }}>
-                        {lang === "ar" ? cat?.ar : cat?.en}
-                      </span>
-                    </div>
-
-                    {/* Rating */}
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
-                      <RatingStars rating={shop.rating} size={11} />
-                      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{shop.rating}</span>
-                      {shop.reviews > 0 && <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>({shop.reviews})</span>}
-                    </div>
-
-                    {/* Tags */}
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
-                      {shop.tags[lang].slice(0, 3).map(tag => (
-                        <span key={tag} style={{ fontSize: 11, padding: "3px 9px", borderRadius: 99, background: "var(--bg-secondary)", color: "var(--text-secondary)", border: "1px solid var(--border)" }}>{tag}</span>
-                      ))}
-                    </div>
-
-                    {/* Actions */}
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <Link href={getDirectoryChatHref(shop)} style={{
-                        flex: 1, padding: "10px 0", borderRadius: 10,
-                        background: "var(--accent)", color: "var(--text-inverse)",
-                        fontSize: 13, fontWeight: 700, textDecoration: "none", textAlign: "center", display: "block",
-                        transition: "opacity .15s",
-                      }}
-                        onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.opacity = "0.85"}
-                        onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.opacity = "1"}
-                      >
-                        {lang === "ar" ? "تواصل" : "Message"}
-                      </Link>
-                      <Link href={getDirectoryShopHref(shop)} style={{
-                        flex: 1, padding: "10px 0", borderRadius: 10,
-                        background: "transparent", border: "1px solid var(--border)",
-                        color: "var(--text-secondary)",
-                        fontSize: 13, fontWeight: 600, textDecoration: "none", textAlign: "center", display: "block",
-                        transition: "all .15s",
-                      }}
-                        onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = "var(--accent)"; (e.currentTarget as HTMLAnchorElement).style.color = "var(--accent)"; }}
-                        onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.borderColor = "var(--border)"; (e.currentTarget as HTMLAnchorElement).style.color = "var(--text-secondary)"; }}
-                      >
-                        {tr.btnView}
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="job-ticket-grid">
+              {filtered.map((shop, index) => (
+                <JobTicketCard
+                  key={shop.directoryKey}
+                  shop={shop}
+                  lang={lang}
+                  featured={index === 0}
+                />
+              ))}
             </div>
           )}
         </div>
       </section>
 
+      <AdSenseSlot lang={lang} />
+
       <footer style={{ padding: "20px", textAlign: "center", fontSize: 12, color: "var(--text-tertiary)", borderTop: "1px solid var(--border)" }}>
         {tr.footerCopy}
+        <div className="legal-footer-links">
+          <Link href="/privacy">{lang === "ar" ? "الخصوصية" : "Privacy"}</Link>
+          <Link href="/terms">{lang === "ar" ? "الشروط" : "Terms"}</Link>
+          <Link href="/contact">{lang === "ar" ? "تواصل معنا" : "Contact"}</Link>
+        </div>
       </footer>
     </div>
   );
