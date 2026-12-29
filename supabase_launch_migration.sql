@@ -4,7 +4,10 @@
 alter table public.shops
   add column if not exists slug text,
   add column if not exists status text not null default 'approved',
-  add column if not exists verified boolean not null default false;
+  add column if not exists verified boolean not null default false,
+  add column if not exists description text,
+  add column if not exists logo_url text,
+  add column if not exists photos text[] not null default '{}';
 
 update public.shops
 set status = 'approved'
@@ -70,7 +73,7 @@ grant select on public.shops to anon, authenticated;
 revoke insert, update, delete on public.shops from public, anon, authenticated;
 grant update (
   name, area_ar, area_en, category_id, subcategory_id, lat, lng,
-  phone, whatsapp, tags_ar, tags_en, description, logo_url, photos
+  phone, tags_ar, tags_en, description, logo_url, photos
 ) on public.shops to authenticated;
 
 create policy "Public can read approved shops"

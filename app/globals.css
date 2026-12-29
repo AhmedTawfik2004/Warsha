@@ -87,32 +87,32 @@ a {
 }
 
 /* ─── DARK MODE ──────────────────────────────────────────────────────────────
-   Charcoal forest surfaces with clear mint accents.
+   Soft graphite surfaces with a restrained petrol-teal accent.
 ────────────────────────────────────────────────────────────────────────────── */
 
 [data-theme="dark"] {
   --accent:          #2A7570;
-  --accent-hover:    #398A84;
-  --accent-deep:     #1D5A56;
+  --accent-hover:    #347D77;
+  --accent-deep:     #1F625D;
   --accent-muted:    rgba(42, 117, 112, 0.18);
   --accent-muted-lg: rgba(42, 117, 112, 0.10);
-  --accent-border:   rgba(73, 151, 145, 0.44);
+  --accent-border:   rgba(73, 151, 145, 0.38);
   --accent-glow:     rgba(42, 117, 112, 0.12);
 
-  --bg:              #0E1211;
-  --bg-secondary:    #171D1B;
-  --bg-card:         #202826;
-  --bg-card-hover:   #29322F;
-  --bg-overlay:      rgba(14, 18, 17, 0.96);
+  --bg:              #17191C;
+  --bg-secondary:    #1F2227;
+  --bg-card:         #25282D;
+  --bg-card-hover:   #2C3036;
+  --bg-overlay:      rgba(23, 25, 28, 0.96);
 
-  --text-primary:    #EDEAE2;
-  --text-secondary:  #C4C5BC;
-  --text-tertiary:   #A2AAA4;
+  --text-primary:    #F0F1F2;
+  --text-secondary:  #C1C5CB;
+  --text-tertiary:   #9EA5AE;
   --text-inverse:    #FFFFFF;
 
-  --border:          #2B3532;
-  --border-strong:   #3A4541;
-  --border-accent:   rgba(73, 151, 145, 0.52);
+  --border:          #343941;
+  --border-strong:   #464D56;
+  --border-accent:   rgba(73, 151, 145, 0.46);
   --signal-amber-text: #F2B134;
   --alert-text:      #FF7A70;
 
@@ -202,6 +202,11 @@ h6 {
 
 [dir="rtl"] :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--font-arabic-display), var(--font-arabic-body), sans-serif;
+}
+
+.warsha-home[dir="rtl"] :is(h1, h2, h3, h4, h5, h6) {
+  font-family: inherit;
+  letter-spacing: normal;
 }
 
 [dir="ltr"] :is(h1, h2, h3, h4, h5, h6) {

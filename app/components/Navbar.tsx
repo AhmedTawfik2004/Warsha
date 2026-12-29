@@ -102,12 +102,12 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
   const [loggingOut, setLoggingOut] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const bg = isDark ? "rgba(13,23,18,0.97)" : "rgba(255,255,255,0.97)";
-  const textPrimary = isDark ? "#F0F6F1" : "#111110";
-  const textSecondary = isDark ? "rgba(220,236,225,.78)" : "rgba(0,0,0,.55)";
-  const borderColor = isDark ? "rgba(190,216,197,.16)" : "rgba(0,0,0,.08)";
-  const cardBg = isDark ? "#192920" : "#ffffff";
-  const accent = isDark ? "#60D394" : "#146C63";
+  const bg = isDark ? "var(--bg-overlay)" : "rgba(255,255,255,0.97)";
+  const textPrimary = isDark ? "var(--text-primary)" : "#111110";
+  const textSecondary = isDark ? "var(--text-secondary)" : "rgba(0,0,0,.55)";
+  const borderColor = isDark ? "var(--border)" : "rgba(0,0,0,.08)";
+  const cardBg = isDark ? "var(--bg-card)" : "#ffffff";
+  const accent = isDark ? "var(--accent)" : "#146C63";
 
   useEffect(() => {
     getCurrentUser()
@@ -187,8 +187,8 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
             flexShrink: 0,
             padding: isDark ? "5px 9px" : 0,
             borderRadius: 10,
-            background: isDark ? "rgba(96,211,148,.09)" : "transparent",
-            border: isDark ? "1px solid rgba(96,211,148,.24)" : "1px solid transparent",
+            background: isDark ? "var(--accent-muted)" : "transparent",
+            border: isDark ? "1px solid var(--accent-border)" : "1px solid transparent",
             boxShadow: isDark ? "0 4px 14px rgba(0,0,0,.18)" : "none",
           }}
         >
@@ -210,7 +210,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
                 padding: "6px 12px", borderRadius: 8,
                 fontSize: 13, fontWeight: isActive ? 600 : 400,
                 color: isActive ? accent : textSecondary,
-                background: isActive ? (isDark ? "rgba(33,78,79,.15)" : "rgba(33,78,79,.08)") : "transparent",
+                background: isActive ? (isDark ? "var(--accent-muted)" : "rgba(33,78,79,.08)") : "transparent",
                 transition: "all .15s",
               }}
                 onMouseEnter={e => { if (!isActive) { (e.currentTarget as HTMLAnchorElement).style.color = textPrimary; (e.currentTarget as HTMLAnchorElement).style.background = isDark ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.04)"; } }}
@@ -238,14 +238,14 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
                 <>
                   <button onClick={() => setDropdownOpen(o => !o)} style={{
                     display: "flex", alignItems: "center", gap: 7, height: 32, padding: "0 10px", borderRadius: 8,
-                    background: dropdownOpen ? (isDark ? "rgba(33,78,79,.2)" : "rgba(33,78,79,.1)") : (isDark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.04)"),
+                    background: dropdownOpen ? (isDark ? "var(--accent-muted)" : "rgba(33,78,79,.1)") : (isDark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.04)"),
                     border: dropdownOpen ? `1px solid ${accent}` : `1px solid ${borderColor}`,
                     cursor: "pointer", fontFamily: "inherit",
                   }}>
                     {user.profile?.avatar_url ? (
                       <img src={user.profile.avatar_url} alt="" width={20} height={20} style={{ borderRadius: "50%", objectFit: "cover" }} />
                     ) : (
-                      <div style={{ width: 20, height: 20, borderRadius: "50%", background: accent, color: isDark ? "#0B1710" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 800 }}>{initials}</div>
+                      <div style={{ width: 20, height: 20, borderRadius: "50%", background: accent, color: isDark ? "var(--text-inverse)" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 800 }}>{initials}</div>
                     )}
                     <span style={{ fontSize: 13, fontWeight: 600, color: textPrimary, maxWidth: 72, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{firstName}</span>
                     <span style={{ fontSize: 9, color: textSecondary, transform: dropdownOpen ? "rotate(180deg)" : "none", transition: "transform .2s", display: "block" }}>▾</span>
@@ -269,7 +269,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
                       {dropdownItems.map(item => (
                         <Link key={item.href} href={item.href} onClick={() => setDropdownOpen(false)}
                           style={{ display: "flex", alignItems: "center", padding: "10px 16px", fontSize: 13, color: textSecondary, borderBottom: `1px solid ${borderColor}`, transition: "all .12s" }}
-                          onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.background = isDark ? "rgba(33,78,79,.15)" : "rgba(33,78,79,.07)"; (e.currentTarget as HTMLAnchorElement).style.color = accent; }}
+                          onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.background = isDark ? "var(--accent-muted)" : "rgba(33,78,79,.07)"; (e.currentTarget as HTMLAnchorElement).style.color = accent; }}
                           onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.background = "transparent"; (e.currentTarget as HTMLAnchorElement).style.color = textSecondary; }}
                         >
                           {item.label}
@@ -297,7 +297,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
           )}
 
           {/* List shop CTA — desktop only */}
-          <Link href="/list-shop" className="warsha-desktop-nav" style={{ height: 32, padding: "0 14px", borderRadius: 8, background: accent, color: isDark ? "#0B1710" : "#fff", display: "flex", alignItems: "center", fontSize: 13, fontWeight: 700, boxShadow: `0 2px 10px ${accent}55`, flexShrink: 0 }}
+          <Link href="/list-shop" className="warsha-desktop-nav" style={{ height: 32, padding: "0 14px", borderRadius: 8, background: accent, color: isDark ? "var(--text-inverse)" : "#fff", display: "flex", alignItems: "center", fontSize: 13, fontWeight: 700, boxShadow: isDark ? "var(--shadow-accent)" : `0 2px 10px ${accent}55`, flexShrink: 0 }}
             onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.opacity = "0.85"}
             onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.opacity = "1"}
           >{tr.navRegisterCta}</Link>
@@ -325,7 +325,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
           <div style={{ padding: "16px 20px", borderBottom: `1px solid ${borderColor}` }}>
             {user && (
               <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", marginBottom: 8 }}>
-                <div style={{ width: 40, height: 40, borderRadius: "50%", background: accent, color: isDark ? "#0B1710" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}>{initials}</div>
+                <div style={{ width: 40, height: 40, borderRadius: "50%", background: accent, color: isDark ? "var(--text-inverse)" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}>{initials}</div>
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: textPrimary }}>{user.profile?.full_name ?? user.email}</div>
                   <div style={{ fontSize: 12, color: textSecondary }}>{user.profile?.role === "shop_owner" ? (safeLang === "ar" ? "صاحب ورشة" : "Shop owner") : (safeLang === "ar" ? "صاحب سيارة" : "Car owner")}</div>
@@ -342,7 +342,7 @@ export default function Navbar({ lang, theme, onToggleLang, onToggleTheme }: Nav
           </div>
 
           <div style={{ padding: "16px 20px" }}>
-            <Link href="/list-shop" onClick={() => setMobileMenuOpen(false)} style={{ display: "block", padding: "14px 0", textAlign: "center", background: accent, color: isDark ? "#0B1710" : "#fff", borderRadius: 12, fontSize: 15, fontWeight: 700, marginBottom: 12 }}>
+            <Link href="/list-shop" onClick={() => setMobileMenuOpen(false)} style={{ display: "block", padding: "14px 0", textAlign: "center", background: accent, color: isDark ? "var(--text-inverse)" : "#fff", borderRadius: 12, fontSize: 15, fontWeight: 700, marginBottom: 12 }}>
               {tr.navRegisterCta}
             </Link>
 

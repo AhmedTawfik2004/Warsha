@@ -24,10 +24,10 @@ export default function MobileNav() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const bg     = isDark ? "rgba(13,23,18,0.97)" : "rgba(255,255,255,0.97)";
-  const border = isDark ? "rgba(190,216,197,.16)" : "rgba(0,0,0,.08)";
-  const active = isDark ? "#60D394" : "#146C63";
-  const muted  = isDark ? "rgba(220,236,225,.72)" : "rgba(0,0,0,.45)";
+  const bg     = isDark ? "var(--bg-overlay)" : "rgba(255,255,255,0.97)";
+  const border = isDark ? "var(--border)" : "rgba(0,0,0,.08)";
+  const active = isDark ? "var(--accent)" : "#146C63";
+  const muted  = isDark ? "var(--text-secondary)" : "rgba(0,0,0,.45)";
 
   const items = [
     { href: "/",          icon: "", label: lang === "ar" ? "الرئيسية" : "Home" },

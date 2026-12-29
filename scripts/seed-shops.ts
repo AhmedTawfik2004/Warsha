@@ -12,7 +12,6 @@ type ExistingShop = {
   rating: number | null;
   reviews: number | null;
   phone: string | null;
-  whatsapp: string | null;
   status: string;
 };
 
@@ -53,7 +52,7 @@ async function main() {
   });
   const { data: existingData, error: existingError } = await supabase
     .from("shops")
-    .select("id,slug,name,area_ar,area_en,rating,reviews,phone,whatsapp,status")
+    .select("id,slug,name,area_ar,area_en,rating,reviews,phone,status")
     .order("id");
   if (existingError) throw new Error(`Could not read existing shops: ${existingError.message}`);
 
@@ -93,7 +92,7 @@ async function main() {
   const payload = SHOPS.map(shop => {
     const key = directoryKey(shop.name, shop.area.en);
     const previous = databaseGroups.get(key)?.[0];
-    const phone = shop.phone ?? previous?.phone ?? previous?.whatsapp ?? null;
+    const phone = shop.phone ?? previous?.phone ?? null;
     return {
       slug: previous?.slug || stableSlug(shop.name, shop.area.en),
       status: "approved",
@@ -109,7 +108,6 @@ async function main() {
       tags_ar: shop.tags.ar,
       tags_en: shop.tags.en,
       phone,
-      whatsapp: phone,
     };
   });
 

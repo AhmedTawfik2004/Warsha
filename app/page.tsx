@@ -280,6 +280,7 @@ export default function HomePage() {
 
   return (
     <div
+      className="warsha-home"
       dir={dir}
       style={{
         minHeight: "100vh",
