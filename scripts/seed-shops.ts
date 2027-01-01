@@ -5,7 +5,7 @@ import { SHOPS } from "../app/lib/translations";
 
 type ExistingShop = {
   id: number;
-  slug: string;
+  slug: string | null;
   name: string;
   area_ar: string | null;
   area_en: string | null;
@@ -54,12 +54,33 @@ async function main() {
     .from("shops")
     .select("id,slug,name,area_ar,area_en,rating,reviews,phone,status")
     .order("id");
-  if (existingError) throw new Error(`Could not read existing shops: ${existingError.message}`);
 
-  const existing: ExistingShop[] = existingData ?? [];
-  const codeGroups = groupByKey(SHOPS, shop => directoryKey(shop.name, shop.area.en));
+  let existing: ExistingShop[];
+  let supportsSlug: boolean;
+  if (existingError) {
+    if (!/column shops\.(slug|status) does not exist/i.test(existingError.message)) {
+      throw new Error(`Could not read existing shops: ${existingError.message}`);
+    }
+
+    const { data: legacyData, error: legacyError } = await supabase
+      .from("shops")
+      .select("id,name,area_ar,area_en,rating,reviews,phone")
+      .order("id");
+    if (legacyError) throw new Error(`Could not read existing shops: ${legacyError.message}`);
+    existing = (legacyData ?? []).map(shop => ({ ...shop, slug: null, status: "approved" }));
+    supportsSlug = false;
+  } else {
+    existing = existingData ?? [];
+    supportsSlug = true;
+  }
+
+  const codeGroups = groupByKey(SHOPS, shop =>
+    supportsSlug ? directoryKey(shop.name, shop.area.en) : String(shop.id),
+  );
   const databaseGroups = groupByKey(existing, shop =>
-    directoryKey(shop.name, shop.area_en || shop.area_ar || ""),
+    supportsSlug
+      ? directoryKey(shop.name, shop.area_en || shop.area_ar || "")
+      : String(shop.id),
   );
   const codeOnly = [...codeGroups.entries()].filter(([key]) => !databaseGroups.has(key));
   const databaseOnly = [...databaseGroups.entries()].filter(([key]) => !codeGroups.has(key));
@@ -90,7 +111,9 @@ async function main() {
   }
 
   const payload = SHOPS.map(shop => {
-    const key = directoryKey(shop.name, shop.area.en);
+    const key = supportsSlug
+      ? directoryKey(shop.name, shop.area.en)
+      : String(shop.id);
     const previous = databaseGroups.get(key)?.[0];
     const phone = shop.phone ?? previous?.phone ?? null;
     return {
@@ -111,20 +134,57 @@ async function main() {
     };
   });
 
-  const { error: seedError } = await supabase.from("shops").upsert(payload, { onConflict: "slug" });
-  if (seedError) throw new Error(`Could not upsert shops: ${seedError.message}`);
+  if (supportsSlug) {
+    const { error: seedError } = await supabase.from("shops").upsert(payload, { onConflict: "slug" });
+    if (seedError) throw new Error(`Could not upsert shops: ${seedError.message}`);
+  } else {
+    const legacyPayload = SHOPS.map(shop => {
+      const previous = databaseGroups.get(String(shop.id))?.[0];
+      return {
+        id: shop.id,
+        name: shop.name,
+        area_ar: shop.area.ar,
+        area_en: shop.area.en,
+        category_id: shop.category,
+        subcategory_id: shop.subcategory,
+        rating: previous?.rating ?? shop.rating,
+        reviews: previous?.reviews ?? shop.reviews,
+        lat: shop.lat,
+        lng: shop.lng,
+        tags_ar: shop.tags.ar,
+        tags_en: shop.tags.en,
+        phone: shop.phone ?? previous?.phone ?? null,
+      };
+    });
+    const { error: seedError } = await supabase
+      .from("shops")
+      .upsert(legacyPayload, { onConflict: "id" });
+    if (seedError) throw new Error(`Could not upsert shops by id: ${seedError.message}`);
+  }
 
-  const { data: finalData, error: finalError } = await supabase
-    .from("shops")
-    .select("id,slug,name,area_ar,area_en,status")
-    .order("id");
-  if (finalError) throw new Error(`Could not verify seeded shops: ${finalError.message}`);
-
-  const finalRows: FinalShop[] = finalData ?? [];
-  const approvedCount = finalRows.filter(shop => shop.status === "approved").length;
-  console.log(`Database shops after seed: ${finalRows.length}`);
-  console.log(`Approved shops shown by the site: ${approvedCount}`);
-  if (finalRows.length !== SHOPS.length || approvedCount !== SHOPS.length) {
+  let finalCount: number;
+  let shownCount: number;
+  if (supportsSlug) {
+    const { data: finalData, error: finalError } = await supabase
+      .from("shops")
+      .select("id,slug,name,area_ar,area_en,status")
+      .order("id");
+    if (finalError) throw new Error(`Could not verify seeded shops: ${finalError.message}`);
+    const finalRows: FinalShop[] = finalData ?? [];
+    finalCount = finalRows.length;
+    shownCount = finalRows.filter(shop => shop.status === "approved").length;
+  } else {
+    const { data: finalData, error: finalError } = await supabase
+      .from("shops")
+      .select("id,name,area_ar,area_en")
+      .order("id");
+    if (finalError) throw new Error(`Could not verify seeded shops: ${finalError.message}`);
+    finalCount = finalData?.length ?? 0;
+    shownCount = finalCount;
+  }
+  console.log(`Database shops after seed: ${finalCount}`);
+  console.log(`Public shops shown by the site: ${shownCount}`);
+  if (finalCount !== SHOPS.length || shownCount !== SHOPS.length) {
     throw new Error(
       "Database and site counts still differ; review the reported DB-only entries and duplicates, then rerun.",
     );
